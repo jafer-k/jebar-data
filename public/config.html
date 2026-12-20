@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1014">
+<title>Org Tree → Turso</title>
+<style>
+:root{
+  --bg:#0e1014; --card:#161a21; --card2:#1b2029; --line:#242a35;
+  --fg:#e7eaf1; --muted:#8d95a8; --acc:#5b9dff; --ok:#38c172; --warn:#f2b53b;
+  --bad:#ff8b8b;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);color:var(--fg);
+  padding-bottom:calc(72px + env(safe-area-inset-bottom));
+  overscroll-behavior-y:contain;
+}
+header{
+  position:sticky;top:0;z-index:20;
+  background:rgba(14,16,20,.92);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  display:flex;align-items:center;gap:8px;
+}
+header h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sub{font-size:11px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  margin:10px;padding:12px;
+}
+.card h2{
+  font-size:11px;text-transform:uppercase;letter-spacing:.9px;
+  color:var(--muted);margin:0 0 10px;font-weight:650;
+}
+.row{display:flex;align-items:center;gap:8px}
+.row.between{justify-content:space-between}
+
+.dropzone{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;padding:22px 16px;text-align:center;
+  border:2px dashed var(--line);border-radius:12px;
+  background:var(--card2);cursor:pointer;transition:.15s;
+}
+.dropzone:hover,.dropzone.drag{border-color:var(--acc);background:rgba(91,157,255,.06)}
+.dz-icon{font-size:22px}
+.dz-title{font-weight:600;font-size:13px}
+.dz-sub{font-size:11px;color:var(--muted)}
+
+.level-list{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.level-item{
+  display:flex;align-items:center;gap:10px;
+  padding:7px 10px;background:var(--card2);
+  border:1px solid var(--line);border-radius:8px;
+  cursor:pointer;user-select:none;
+}
+.level-item input{margin:0;cursor:pointer;flex-shrink:0;accent-color:var(--acc)}
+.level-item .level-name{flex:1;font-weight:600;font-size:12.5px}
+.level-item .level-count{font-size:11px;color:var(--muted);font-family:var(--mono)}
+.level-item input:not(:checked) ~ .level-name,
+.level-item input:not(:checked) ~ .level-count{opacity:.45}
+
+.preview-meta{
+  display:flex;align-items:center;gap:8px;margin-bottom:6px;
+  font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;
+}
+.preview-meta .link{
+  margin-left:auto;background:none;border:none;color:var(--acc);
+  font-size:11.5px;font-weight:600;cursor:pointer;padding:2px 4px;
+}
+.preview-wrap{
+  overflow:auto;-webkit-overflow-scrolling:touch;
+  border-radius:10px;border:1px solid var(--line);background:var(--card2);
+  max-height:340px;
+}
+table.tree-table{width:100%;border-collapse:collapse;font-size:11.5px}
+table.tree-table th{
+  text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;
+  color:var(--muted);font-weight:650;padding:6px 9px;
+  background:var(--card2);border-bottom:1px solid var(--line);
+  position:sticky;top:0;white-space:nowrap;
+}
+table.tree-table td{
+  padding:4px 9px;border-bottom:1px solid #1a1f27;
+  vertical-align:middle;
+}
+table.tree-table tr:last-child td{border-bottom:0}
+table.tree-table td.name-cell{
+  max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+table.tree-table td.uid-cell{
+  font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap;
+}
+table.tree-table td.sno-cell{
+  font-family:var(--mono);font-size:10.5px;color:var(--muted);
+  width:32px;text-align:right;
+}
+
+.level-tag{
+  display:inline-block;padding:1px 6px;border-radius:4px;
+  font-weight:600;font-size:10px;white-space:nowrap;
+  background:var(--card);color:var(--muted);border:1px solid var(--line);
+}
+.level-tag[data-level="1"]{background:rgba(59,130,246,.15);color:#93c5fd;border-color:rgba(59,130,246,.3)}
+.level-tag[data-level="2"]{background:rgba(34,197,94,.15);color:#86efac;border-color:rgba(34,197,94,.3)}
+.level-tag[data-level="3"]{background:rgba(245,158,11,.15);color:#fcd34d;border-color:rgba(245,158,11,.3)}
+.level-tag[data-level="4"]{background:rgba(236,72,153,.15);color:#f9a8d4;border-color:rgba(236,72,153,.3)}
+.level-tag[data-level="5"]{background:rgba(99,102,241,.15);color:#a5b4fc;border-color:rgba(99,102,241,.3)}
+.level-tag[data-level="6"]{background:rgba(168,85,247,.15);color:#d8b4fe;border-color:rgba(168,85,247,.3)}
+
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media (min-width:420px){.grid{grid-template-columns:repeat(3,1fr)}}
+.tile{
+  background:var(--card2);border:1px solid var(--line);border-radius:10px;
+  padding:10px 11px;
+}
+.tile .v{font-size:18px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.tile .l{font-size:10.5px;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.5px;margin-top:3px}
+.tile.total{border-color:rgba(91,157,255,.35);background:rgba(91,157,255,.08)}
+.tile.total .v{color:var(--acc)}
+
+.breakdown{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.pill{
+  font-size:11px;padding:3px 8px;border-radius:99px;
+  background:rgba(91,157,255,.13);color:#a8c8ff;border:1px solid rgba(91,157,255,.22);
+  font-variant-numeric:tabular-nums;
+}
+.pill.ok{background:rgba(56,193,114,.13);color:#7fdca6;border-color:rgba(56,193,114,.22)}
+.pill.warn{background:rgba(242,181,59,.13);color:#f2cf87;border-color:rgba(242,181,59,.22)}
+.pill.bad{background:rgba(255,139,139,.13);color:var(--bad);border-color:rgba(255,139,139,.22)}
+
+.warnbox{
+  background:rgba(242,181,59,.08);border:1px solid rgba(242,181,59,.25);
+  border-radius:10px;padding:9px 10px;font-size:12px;color:#f2cf87;
+  margin-top:8px;
+}
+.warnbox b{display:block;margin-bottom:3px}
+
+.field{display:block;margin-bottom:10px}
+.field:last-child{margin-bottom:0}
+.field > span{
+  display:block;font-size:11px;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;font-weight:650;
+}
+.field input{
+  width:100%;background:var(--card2);border:1px solid var(--line);
+  border-radius:10px;padding:9px 11px;color:var(--fg);font-size:13px;
+  outline:none;font-family:var(--mono);
+}
+.field input:focus{border-color:var(--acc)}
+.field input[readonly]{color:var(--muted);cursor:default}
+.hint{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.4}
+
+.summary{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.stmt-list{display:flex;flex-direction:column;gap:5px}
+.stmt{
+  background:var(--card2);border:1px solid var(--line);border-radius:9px;
+  padding:7px 10px;
+}
+.stmt-head{display:flex;align-items:center;gap:8px;font-size:12px}
+.stmt-verb{
+  font-size:9.5px;padding:2px 6px;border-radius:99px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.3px;
+  background:rgba(91,157,255,.18);color:#cfe2ff;
+}
+.stmt-table{
+  font-family:var(--mono);font-size:11px;color:var(--fg);font-weight:600;
+}
+.stmt-rows{
+  margin-left:auto;font-size:11px;color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+
+.log-head{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.log-list{display:flex;flex-direction:column;gap:5px}
+.log-item{
+  display:flex;align-items:center;gap:8px;
+  background:var(--card2);border:1px solid var(--line);
+  border-radius:9px;padding:8px 10px;font-size:12px;transition:.2s;
+}
+.log-item.ok{border-color:rgba(56,193,114,.35);background:rgba(56,193,114,.05)}
+.log-item.error{border-color:rgba(255,139,139,.35);background:rgba(255,139,139,.05)}
+.log-item.running{border-color:rgba(91,157,255,.5);background:rgba(91,157,255,.08)}
+.log-item.aborted{opacity:.6}
+.log-icon{
+  width:20px;height:20px;flex:0 0 20px;border-radius:50%;
+  display:grid;place-items:center;font-size:11px;font-weight:700;
+  background:#242a35;color:var(--muted);
+}
+.log-item.ok .log-icon{background:rgba(56,193,114,.25);color:var(--ok)}
+.log-item.error .log-icon{background:rgba(255,139,139,.25);color:var(--bad)}
+.log-item.running .log-icon{background:rgba(91,157,255,.3);color:var(--acc)}
+.log-label{
+  font-family:var(--mono);font-size:11.5px;font-weight:600;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.log-meta{
+  margin-left:auto;font-size:11px;color:var(--muted);
+  font-variant-numeric:tabular-nums;flex:0 0 auto;
+}
+.log-meta.err{color:var(--bad);max-width:55%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  display:flex;gap:8px;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  background:rgba(14,16,20,.94);backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);
+}
+.bar button{
+  height:44px;border-radius:12px;border:1px solid transparent;
+  font-size:14px;font-weight:650;cursor:pointer;
+  transition:.15s;flex:1;
+}
+.bar button.primary{flex:2;background:var(--acc);color:#07101f}
+.bar button.stop{flex:2;background:var(--bad);color:#1a0505}
+.bar button.ghost{
+  background:var(--card2);color:var(--fg);border-color:var(--line);
+  font-size:13px;
+}
+.bar button:active{transform:scale(.985)}
+.bar button:disabled{opacity:.35;cursor:not-allowed;transform:none}
+
+.btn-ghost{
+  height:30px;padding:0 11px;background:var(--card2);
+  border:1px solid var(--line);border-radius:8px;color:var(--fg);
+  font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.btn-ghost:active{transform:scale(.97)}
+.btn-ghost:disabled{opacity:.4;cursor:not-allowed}
+
+#toast{
+  position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));
+  transform:translate(-50%,14px);z-index:50;
+  background:#222b38;color:#e7eaf1;border:1px solid #313b4c;
+  padding:9px 16px;border-radius:99px;font-size:12.5px;font-weight:600;
+  opacity:0;pointer-events:none;transition:.22s;white-space:nowrap;
+  max-width:calc(100vw - 40px);text-align:center;overflow:hidden;text-overflow:ellipsis;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+.empty{color:var(--muted);font-size:12.5px;text-align:center;padding:22px 8px}
+.err{color:#ff8b8b;font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Org Tree → Turso</h1>
+  <span class="sub" id="badge">ready</span>
+</header>
+
+<main>
+  <section class="card" id="loadCard">
+    <h2>1 · Load HTML tree snippet</h2>
+    <label class="dropzone" id="dropzone" for="fileInput">
+      <input id="fileInput" type="file" accept=".html,.htm,text/html" hidden>
+      <span class="dz-icon">⇪</span>
+      <span class="dz-title">Choose or drop the HTML tree snippet</span>
+      <span class="dz-sub">Country → Region → Zone → Wereda → Facility → Unit</span>
+    </label>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section class="card" id="previewCard" hidden>
+    <div class="row between" style="margin-bottom:10px">
+      <h2 style="margin:0">2 · Levels &amp; preview</h2>
+      <div class="row">
+        <button class="btn-ghost" id="selectAllBtn" type="button">All</button>
+        <button class="btn-ghost" id="selectNoneBtn" type="button">None</button>
+      </div>
+    </div>
+    <div class="level-list" id="levelList"></div>
+    <div class="hint" style="margin-bottom:10px">
+      Ancestors auto-included — unchecking a level keeps its descendants' parent chain intact.
+    </div>
+    <div class="preview-meta">
+      <span id="previewCount"></span>
+      <button class="link" id="dlNestedBtn" type="button">download nested.json</button>
+    </div>
+    <div class="preview-wrap" id="preview"></div>
+  </section>
+
+  <section class="card" id="summaryCard" hidden>
+    <h2>3 · Summary — SQLite tables</h2>
+    <div id="stats"></div>
+    <div id="warn"></div>
+  </section>
+
+  <section class="card" id="apiCard" hidden>
+    <h2>4 · API &amp; push plan</h2>
+    <label class="field">
+      <span>Endpoint</span>
+      <input id="endpoint" type="url"
+             value="https://jebar-data.vercel.app/api/db" readonly>
+    </label>
+    <label class="field">
+      <span>API Key (X-API-Key)</span>
+      <input id="apiKey" type="password" placeholder="paste your key" autocomplete="off">
+    </label>
+    <div class="hint" style="margin-bottom:10px">
+      Saved locally in this browser only.
+    </div>
+    <div id="preview2"></div>
+  </section>
+
+  <section class="card" id="logCard" style="display:none">
+    <h2>5 · Execution log</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<div class="bar">
+  <button id="pushBtn" class="primary" disabled>Push</button>
+  <button id="stopBtn" class="stop" style="display:none">Stop</button>
+  <button id="copyBtn" class="ghost" disabled>Copy SQL</button>
+  <button id="dlBtn" class="ghost" disabled>Download</button>
+</div>
+
+<div id="toast"></div>
+
+<!-- ============================================================
+     PURE LOGIC — HTML parsing, nested tree, transform, SQL
+     ============================================================ -->
+<script>
+(function (window) {
+  "use strict";
+
+  const LEVEL_NAMES = {
+    1: 'Country',
+    2: 'Region',
+    3: 'Zone',
+    4: 'Wereda',
+    5: 'Facility',
+    6: 'Unit'
+  };
+  function levelName(n) { return LEVEL_NAMES[n] || ('Level ' + n); }
+
+  /* ---------- HTML tree parser ---------- */
+  function parseTree(html) {
+    const container = document.createElement('div');
+    container.innerHTML = html;
+
+    const items = [];
+    const seenUids = new Set();
+    const counts = {};
+    let dups = 0;
+    let skips = 0;
+
+    function findImmediateAnchor(li) {
+      for (const child of li.children) {
+        if (child.tagName === 'UL') break;
+        if (child.tagName === 'A') return child;
+        const a = child.querySelector('a');
+        if (a) return a;
+      }
+      return null;
+    }
+
+    function directChildULs(li) {
+      const out = [];
+      for (const child of li.children) {
+        if (child.tagName === 'UL') out.push(child);
+      }
+      return out;
+    }
+
+    function directChildLIs(ul) {
+      const out = [];
+      for (const child of ul.children) {
+        if (child.tagName === 'LI') out.push(child);
+      }
+      return out;
+    }
+
+    function walkLi(li, level, parentUid) {
+      const id = li.id || '';
+      let myUid = parentUid;
+
+      if (id.startsWith('orgUnit')) {
+        const uid = id.slice('orgUnit'.length);
+        if (uid) {
+          const anchor = findImmediateAnchor(li);
+          const name = anchor ? (anchor.textContent || '').trim() : '';
+          if (name) {
+            if (seenUids.has(uid)) {
+              dups++;
+            } else {
+              seenUids.add(uid);
+              items.push({ uid, name, level, parent: parentUid });
+              counts[level] = (counts[level] || 0) + 1;
+            }
+            myUid = uid;
+          } else {
+            skips++;
+          }
+        } else {
+          skips++;
+        }
+      }
+
+      directChildULs(li).forEach((ul) => {
+        directChildLIs(ul).forEach((childLi) => walkLi(childLi, level + 1, myUid));
+      });
+    }
+
+    const allULs = container.querySelectorAll('ul');
+    const topULs = Array.from(allULs).filter((ul) => {
+      let p = ul.parentElement;
+      while (p && p !== container) {
+        if (p.tagName === 'UL') return false;
+        p = p.parentElement;
+      }
+      return true;
+    });
+
+    topULs.forEach((ul) => {
+      directChildLIs(ul).forEach((li) => walkLi(li, 1, null));
+    });
+
+    return { items, duplicates: dups, skipped: skips, levelCounts: counts };
+  }
+
+  /* ---------- facility classification for L5/L6 ---------- */
+  function classifyFacility(name) {
+    const n = String(name || '').toLowerCase();
+
+    let type = null;
+    if (n.includes('post')) type = 'Health Post';
+    else if (n.includes('clinic')) type = 'Clinic';
+    else if (n.includes('health center') || n.includes('health centre') || n.includes('healthcenter')) type = 'Health Center';
+    else if (n.includes('hospital')) type = 'Hospital';
+
+    let ownership = null;
+    if (type === 'Clinic') ownership = 'Private';
+    else if (type === 'Health Post' || type === 'Health Center' || type === 'Hospital') ownership = 'Public';
+
+    return { type, ownership };
+  }
+
+  /* ---------- nested tree builder (level filter aware) ---------- */
+  function buildNestedTree(items, selectedLevels) {
+    const byUid = new Map();
+    items.forEach((it) => byUid.set(it.uid, it));
+
+    const included = new Set();
+    items.forEach((it) => {
+      if (!selectedLevels.has(it.level)) return;
+      let cur = it;
+      while (cur) {
+        if (included.has(cur.uid)) break;
+        included.add(cur.uid);
+        cur = cur.parent ? byUid.get(cur.parent) : null;
+      }
+    });
+
+    const nodes = new Map();
+    items.forEach((it) => {
+      if (!included.has(it.uid)) return;
+      const node = {
+        name: it.name,
+        uid: it.uid,
+        level: it.level,
+        levelName: levelName(it.level)
+      };
+      if (it.level === 5 || it.level === 6) {
+        const cls = classifyFacility(it.name);
+        node.ownership = cls.ownership;
+        node.type = cls.type;
+      }
+      node.children = [];
+      nodes.set(it.uid, node);
+    });
+
+    const roots = [];
+    items.forEach((it) => {
+      if (!included.has(it.uid)) return;
+      const node = nodes.get(it.uid);
+      if (it.parent && nodes.has(it.parent)) {
+        nodes.get(it.parent).children.push(node);
+      } else {
+        roots.push(node);
+      }
+    });
+
+    return roots;
+  }
+
+  /* ---------- transform: nested tree → SQLite tables ---------- */
+  const HOSP_TYPE_RE = /hospital/i;
+  const HOSP_NAME_RE = /\bhospital\b/i;
+  const hasType = n => n && n.type != null && n.type !== '';
+
+  const TABLES = [
+    { key: 'tblType',      label: 'Types' },
+    { key: 'tblOwnership', label: 'Ownerships' },
+    { key: 'tblCountry',   label: 'Countries' },
+    { key: 'tblRegion',    label: 'Regions' },
+    { key: 'tblZone',      label: 'Zones' },
+    { key: 'tblWoreda',    label: 'Woredas' },
+    { key: 'tblFacility',  label: 'Facilities' },
+    { key: 'tblUnit',      label: 'Units' },
+    { key: 'tblOrg',       label: 'Org units' }
+  ];
+  const TABLE_KEYS = TABLES.map(t => t.key);
+
+  function transform(roots) {
+    const tables = {
+      tblType: [], tblOwnership: [], tblCountry: [], tblRegion: [],
+      tblZone: [], tblWoreda: [], tblFacility: [], tblUnit: [], tblOrg: []
+    };
+    const typeMap = new Map(), ownMap = new Map();
+    let nextTypeId = 1, nextOwnId = 1;
+    const nextId = {
+      tblCountry: 1, tblRegion: 1, tblZone: 1,
+      tblWoreda: 1, tblFacility: 1, tblUnit: 1, tblOrg: 1
+    };
+    const uidToId = {
+      tblCountry: new Map(), tblRegion: new Map(), tblZone: new Map(),
+      tblWoreda: new Map(), tblFacility: new Map()
+    };
+    const warnings = [];
+    const mirrorUids = new Set();
+    const skipped = [];
+
+    const getTypeId = name => {
+      if (!name) return null;
+      if (!typeMap.has(name)) {
+        typeMap.set(name, nextTypeId);
+        tables.tblType.push({ typeId: nextTypeId, name });
+        nextTypeId++;
+      }
+      return typeMap.get(name);
+    };
+    const getOwnId = name => {
+      if (!name) return null;
+      if (!ownMap.has(name)) {
+        ownMap.set(name, nextOwnId);
+        tables.tblOwnership.push({ ownershipId: nextOwnId, name });
+        nextOwnId++;
+      }
+      return ownMap.get(name);
+    };
+
+    function walk(node, parentTable, parentUid) {
+      if (!node || typeof node !== 'object') return;
+
+      const level = node.level;
+      const uid   = node.uid;
+      const name  = node.name || '';
+
+      if (uid == null) {
+        warnings.push('Node without uid skipped: ' + name);
+        return;
+      }
+
+      const typeStr    = node.type == null ? '' : String(node.type);
+      const isHospType = HOSP_TYPE_RE.test(typeStr);
+      const isHospName = HOSP_NAME_RE.test(name);
+      const isHospital = isHospType || isHospName;
+
+      let parentId = null;
+      if (parentUid != null && parentTable && uidToId[parentTable]) {
+        parentId = uidToId[parentTable].get(parentUid);
+        if (parentId == null) {
+          warnings.push('Parent uid "' + parentUid + '" not found in ' +
+                        parentTable + ' (child: ' + name + ')');
+        }
+      }
+
+      if (level > 1 && parentId == null) {
+        warnings.push('Skipping orphan level ' + level + ': ' + name + ' (uid ' + uid + ')');
+        return;
+      }
+
+      let myTable = null;
+
+      switch (level) {
+        case 1: {
+          myTable = 'tblCountry';
+          const row = { id: nextId.tblCountry++, uid, name };
+          tables.tblCountry.push(row);
+          uidToId.tblCountry.set(uid, row.id);
+          break;
+        }
+        case 2: {
+          myTable = 'tblRegion';
+          const row = { id: nextId.tblRegion++, uid, countryId: parentId, name };
+          tables.tblRegion.push(row);
+          uidToId.tblRegion.set(uid, row.id);
+          break;
+        }
+        case 3: {
+          myTable = 'tblZone';
+          const row = { id: nextId.tblZone++, uid, regionId: parentId, name };
+          tables.tblZone.push(row);
+          uidToId.tblZone.set(uid, row.id);
+          break;
+        }
+        case 4: {
+          myTable = 'tblWoreda';
+          const row = { id: nextId.tblWoreda++, uid, zoneId: parentId, name };
+          tables.tblWoreda.push(row);
+          uidToId.tblWoreda.set(uid, row.id);
+
+          if (isHospital) {
+            const hospTypeName = node.type || 'Hospital';
+            const hasChildren = Array.isArray(node.children) && node.children.length > 0 ? 1 : 0;
+            const facilityRow = {
+              id: nextId.tblFacility++,
+              uid: uid,
+              woredaId: row.id,
+              name: name,
+              typeId: getTypeId(hospTypeName),
+              ownershipId: getOwnId(node.ownership),
+              hasChildren
+            };
+            tables.tblFacility.push(facilityRow);
+            uidToId.tblFacility.set(uid, facilityRow.id);
+            mirrorUids.add(uid);
+          }
+          break;
+        }
+        case 5: {
+          myTable = 'tblFacility';
+          const hasChildren = Array.isArray(node.children) && node.children.length > 0 ? 1 : 0;
+          const row = {
+            id: nextId.tblFacility++, uid, woredaId: parentId, name,
+            typeId: getTypeId(node.type),
+            ownershipId: getOwnId(node.ownership),
+            hasChildren
+          };
+          tables.tblFacility.push(row);
+          uidToId.tblFacility.set(uid, row.id);
+          break;
+        }
+        case 6: {
+          myTable = 'tblUnit';
+          if (!hasType(node)) {
+            skipped.push({ uid, name, level: 6, reason: 'missing type' });
+            break;
+          }
+          const row = {
+            id: nextId.tblUnit++, uid, facilityId: parentId, name,
+            typeId: getTypeId(node.type),
+            ownershipId: getOwnId(node.ownership)
+          };
+          tables.tblUnit.push(row);
+          break;
+        }
+        default:
+          warnings.push('Unknown level ' + level + ': ' + name);
+      }
+
+      if (level !== 6 && Array.isArray(node.children)) {
+        for (const k of node.children) walk(k, myTable, uid);
+      } else if (level === 6 && Array.isArray(node.children) && node.children.length) {
+        warnings.push('Level 6 has children (ignored): ' + name);
+      }
+    }
+
+    for (const r of roots) walk(r, null, null);
+
+    const woredaIds   = new Set(tables.tblWoreda.map(r => r.id));
+    const facilityIds = new Set(tables.tblFacility.map(r => r.id));
+    for (const f of tables.tblFacility) {
+      if (f.woredaId != null && !woredaIds.has(f.woredaId))
+        warnings.push('Facility ' + f.name + ' has unknown woredaId');
+    }
+    for (const u of tables.tblUnit) {
+      if (u.facilityId != null && !facilityIds.has(u.facilityId))
+        warnings.push('Unit ' + u.name + ' has unknown facilityId');
+    }
+
+    const facilityById = new Map(tables.tblFacility.map(f => [f.id, f]));
+
+    for (const f of tables.tblFacility) {
+      if (f.hasChildren !== 0) continue;
+      if (f.woredaId == null) {
+        warnings.push('Leaf facility "' + f.name + '" has no woreda → skipped from tblOrg');
+        continue;
+      }
+      if (f.typeId == null) {
+        skipped.push({ uid: f.uid, name: f.name, level: 5, reason: 'leaf facility missing type' });
+        continue;
+      }
+      tables.tblOrg.push({
+        id: nextId.tblOrg++,
+        uid: f.uid,
+        name: f.name,
+        woredaId: f.woredaId,
+        typeId: f.typeId,
+        ownershipId: f.ownershipId
+      });
+    }
+
+    for (const u of tables.tblUnit) {
+      const fac = facilityById.get(u.facilityId);
+      if (!fac) {
+        warnings.push('Unit "' + u.name + '" has no resolvable facility → skipped from tblOrg');
+        continue;
+      }
+      if (fac.woredaId == null) {
+        warnings.push('Unit "' + u.name + '" parent facility has no woreda → skipped from tblOrg');
+        continue;
+      }
+      tables.tblOrg.push({
+        id: nextId.tblOrg++,
+        uid: u.uid,
+        name: u.name,
+        woredaId: fac.woredaId,
+        typeId: u.typeId,
+        ownershipId: u.ownershipId
+      });
+    }
+
+    return { tables, warnings, mirrorUids, skipped };
+  }
+
+  /* ---------- SQL generation (upsert-only) ---------- */
+  function genSQL(tables) {
+    const L = [];
+
+    const sqlVal = v => {
+      if (v === null || v === undefined) return 'NULL';
+      if (typeof v === 'number') return String(v);
+      return "'" + String(v).replace(/'/g, "''") + "'";
+    };
+
+    const upsertBulk = (tbl, cols, rows) => {
+      if (!rows || !rows.length) return;
+      const update = cols.filter(c => c !== 'id');
+      const setClause = update.map(c => `${c} = excluded.${c}`).join(', ');
+      const valuesList = rows.map(r => {
+        const vals = cols.map(c => sqlVal(r[c]));
+        return '  (' + vals.join(', ') + ')';
+      }).join(',\n');
+      if (setClause) {
+        L.push(
+          `INSERT INTO ${tbl} (${cols.join(', ')}) VALUES\n` +
+          valuesList + '\n' +
+          `ON CONFLICT(id) DO UPDATE SET ${setClause};`
+        );
+      } else {
+        L.push(
+          `INSERT INTO ${tbl} (${cols.join(', ')}) VALUES\n` +
+          valuesList + '\n' +
+          `ON CONFLICT(id) DO NOTHING;`
+        );
+      }
+    };
+
+    L.push('PRAGMA foreign_keys = ON;');
+    L.push('BEGIN TRANSACTION;');
+    L.push('');
+
+    upsertBulk('tblCountry',  ['id', 'uid', 'name'], tables.tblCountry);
+    upsertBulk('tblRegion',   ['id', 'uid', 'countryId', 'name'], tables.tblRegion);
+    upsertBulk('tblZone',     ['id', 'uid', 'regionId', 'name'], tables.tblZone);
+    upsertBulk('tblWoreda',   ['id', 'uid', 'zoneId', 'name'], tables.tblWoreda);
+    upsertBulk('tblFacility', ['id', 'uid', 'woredaId', 'name', 'typeId', 'ownershipId', 'hasChildren'], tables.tblFacility);
+    upsertBulk('tblUnit',     ['id', 'uid', 'facilityId', 'name', 'typeId', 'ownershipId'], tables.tblUnit);
+    upsertBulk('tblOrg',      ['id', 'uid', 'name', 'woredaId', 'typeId', 'ownershipId'], tables.tblOrg);
+
+    L.push('');
+    L.push('COMMIT;');
+    return L.join('\n');
+  }
+
+  function process(roots) {
+    const result = transform(roots);
+    result.sql = genSQL(result.tables);
+    return result;
+  }
+
+  window.OrgExtract = { parseTree, buildNestedTree, classifyFacility, levelName, LEVEL_NAMES };
+  window.OrgTransform = { transform, genSQL, process, TABLES, TABLE_KEYS };
+
+})(window);
+</script>
+
+<!-- ============================================================
+     UI
+     ============================================================ -->
+<script>
+(function () {
+  "use strict";
+
+  const $ = s => document.querySelector(s);
+  const fmt = n => Number(n).toLocaleString("en-US");
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const ALLOWED = ['SELECT','INSERT','UPDATE','DELETE','ALTER','CREATE','DROP'];
+
+  const state = {
+    allItems: [],
+    levelCounts: {},
+    selectedLevels: new Set(),
+    duplicates: 0,
+    skippedExtract: 0,
+    filteredTree: null,
+    tables: null,
+    warnings: [],
+    skipped: [],
+    mirrorUids: null,
+    sql: null,
+    statements: [],
+    runnable: [],
+    running: false,
+    aborter: null,
+    logs: []
+  };
+  window.ORG_STATE = state;
+
+  /* ---------- SQL statement splitting (quote-aware) ---------- */
+  function splitStatements(sql) {
+    const out = [];
+    let cur = '';
+    let inStr = false;
+    for (let i = 0; i < sql.length; i++) {
+      const c = sql[i];
+      if (inStr) {
+        cur += c;
+        if (c === "'") {
+          if (sql[i + 1] === "'") { cur += "'"; i++; }
+          else inStr = false;
+        }
+      } else {
+        if (c === "'") { inStr = true; cur += c; }
+        else if (c === ';') {
+          if (cur.trim()) out.push(cur.trim());
+          cur = '';
+        } else {
+          cur += c;
+        }
+      }
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+
+  function parseStatement(stmt) {
+    const vm = stmt.match(/^\s*([A-Za-z]+)\b/);
+    const verb = vm ? vm[1].toUpperCase() : '?';
+    const tm = stmt.match(/INSERT\s+INTO\s+([A-Za-z_][A-Za-z0-9_]*)/i);
+    const table = tm ? tm[1] : null;
+    return {
+      sql: stmt,
+      verb,
+      table,
+      allowed: ALLOWED.includes(verb),
+      rows: verb === 'INSERT' ? countValueRows(stmt) : 0,
+      size: stmt.length
+    };
+  }
+
+  function countValueRows(sql) {
+    const m = sql.match(/VALUES\s*([\s\S]*?)(?:\s+ON\s+CONFLICT|\s*$)/i);
+    if (!m) return 0;
+    const v = m[1];
+    let count = 0, depth = 0, inStr = false;
+    for (let i = 0; i < v.length; i++) {
+      const c = v[i];
+      if (inStr) {
+        if (c === "'") {
+          if (v[i + 1] === "'") i++;
+          else inStr = false;
+        }
+      } else {
+        if (c === "'") inStr = true;
+        else if (c === '(') { if (depth === 0) count++; depth++; }
+        else if (c === ')') depth--;
+      }
+    }
+    return count;
+  }
+
+  /* ---------- transform pipeline ---------- */
+  function rebuildFromFilter() {
+    if (!state.allItems.length) return;
+
+    const tree = OrgExtract.buildNestedTree(state.allItems, state.selectedLevels);
+    state.filteredTree = tree;
+
+    const result = OrgTransform.process(tree);
+    state.tables     = result.tables;
+    state.warnings   = result.warnings;
+    state.mirrorUids = result.mirrorUids;
+    state.skipped    = result.skipped;
+    state.sql        = result.sql;
+
+    state.statements = splitStatements(result.sql).map(parseStatement);
+    state.runnable   = state.statements.filter(s => s.allowed);
+
+    state.logs = [];
+    $('#logCard').style.display = 'none';
+
+    window.ORG_TABLES = result.tables;
+    window.ORG_STATE = state;
+
+    renderPreview();
+    renderStats();
+    renderWarnings();
+    renderPushPlan();
+    updateButtons();
+  }
+
+  /* ---------- render: level filter + preview table ---------- */
+  function renderLevels() {
+    const box = $('#levelList');
+    box.innerHTML = '';
+
+    const levels = Object.keys(state.levelCounts).map(Number).sort((a, b) => a - b);
+    if (!levels.length) {
+      box.innerHTML = '<div class="empty">No orgUnit nodes found</div>';
+      return;
+    }
+
+    levels.forEach((level) => {
+      const label = document.createElement('label');
+      label.className = 'level-item';
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = state.selectedLevels.has(level);
+      cb.addEventListener('change', () => {
+        if (cb.checked) state.selectedLevels.add(level);
+        else state.selectedLevels.delete(level);
+        rebuildFromFilter();
+      });
+
+      const name = document.createElement('span');
+      name.className = 'level-name';
+      name.textContent = OrgExtract.levelName(level);
+
+      const count = document.createElement('span');
+      count.className = 'level-count';
+      count.textContent = (state.levelCounts[level] || 0).toLocaleString();
+
+      label.appendChild(cb);
+      label.appendChild(name);
+      label.appendChild(count);
+      box.appendChild(label);
+    });
+  }
+
+  function renderPreview() {
+    const box = $('#preview');
+    const items = state.allItems.filter(it => state.selectedLevels.has(it.level));
+
+    const shown = Math.min(items.length, 200);
+    let countText = shown + ' of ' + items.length.toLocaleString();
+    if (items.length !== state.allItems.length) {
+      countText += ' (of ' + state.allItems.length.toLocaleString() + ' total)';
+    }
+    $('#previewCount').textContent = countText;
+
+    box.innerHTML = '';
+
+    if (!items.length) {
+      box.innerHTML = '<div class="empty">No items match the current filter</div>';
+      return;
+    }
+
+    const table = document.createElement('table');
+    table.className = 'tree-table';
+
+    const thead = document.createElement('thead');
+    const htr = document.createElement('tr');
+    ['#', 'Name', 'Level', 'UID'].forEach((t) => {
+      const th = document.createElement('th');
+      th.textContent = t;
+      htr.appendChild(th);
+    });
+    thead.appendChild(htr);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    items.slice(0, shown).forEach((it, i) => {
+      const tr = document.createElement('tr');
+
+      const snoTd = document.createElement('td');
+      snoTd.className = 'sno-cell';
+      snoTd.textContent = String(i + 1);
+      tr.appendChild(snoTd);
+
+      const nameTd = document.createElement('td');
+      nameTd.className = 'name-cell';
+      nameTd.style.paddingLeft = (8 + Math.min(it.level - 1, 5) * 12) + 'px';
+      nameTd.textContent = it.name;
+      nameTd.title = it.name;
+      tr.appendChild(nameTd);
+
+      const levelTd = document.createElement('td');
+      const tag = document.createElement('span');
+      tag.className = 'level-tag';
+      tag.setAttribute('data-level', String(it.level));
+      tag.textContent = OrgExtract.levelName(it.level);
+      levelTd.appendChild(tag);
+      tr.appendChild(levelTd);
+
+      const uidTd = document.createElement('td');
+      uidTd.className = 'uid-cell';
+      uidTd.textContent = it.uid;
+      tr.appendChild(uidTd);
+
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    box.appendChild(table);
+
+    if (items.length > shown) {
+      const more = document.createElement('div');
+      more.className = 'empty';
+      more.textContent = 'Showing first ' + shown + ' of ' + items.length.toLocaleString() +
+                         ' — transform uses all';
+      box.appendChild(more);
+    }
+  }
+
+  /* ---------- render: summary stats ---------- */
+  function renderStats() {
+    const box = $('#stats');
+    if (!state.tables) {
+      box.innerHTML = '<div class="empty">Load an HTML tree to see tables</div>';
+      return;
+    }
+
+    const total = OrgTransform.TABLES
+      .reduce((a, t) => a + state.tables[t.key].length, 0);
+
+    let h = '<div class="grid">';
+    for (const t of OrgTransform.TABLES) {
+      const n = state.tables[t.key].length;
+      h += `<div class="tile"><div class="v">${fmt(n)}</div>` +
+           `<div class="l">${esc(t.label)}</div></div>`;
+    }
+    h += `<div class="tile total"><div class="v">${fmt(total)}</div>` +
+         `<div class="l">Total rows</div></div>`;
+    h += '</div>';
+
+    const mirrorCount = state.mirrorUids ? state.mirrorUids.size : 0;
+    if (mirrorCount) {
+      h += '<div class="breakdown">' +
+           '<span class="pill warn">Level 4 hospitals mirrored · ' + fmt(mirrorCount) + '</span>' +
+           '</div>';
+    }
+
+    if (state.skipped && state.skipped.length) {
+      h += '<div class="breakdown">' +
+           '<span class="pill">Excluded (no type) · ' + fmt(state.skipped.length) + '</span>' +
+           '</div>';
+    }
+
+    box.innerHTML = h;
+  }
+
+  function renderWarnings() {
+    const box = $('#warn');
+    if (!state.warnings || !state.warnings.length) { box.innerHTML = ''; return; }
+    const shown = state.warnings.slice(0, 5);
+    let h = '<div class="warnbox"><b>' + fmt(state.warnings.length) +
+            ' warning' + (state.warnings.length === 1 ? '' : 's') + '</b>';
+    for (const w of shown) h += '• ' + esc(w) + '<br>';
+    if (state.warnings.length > 5) h += '… and ' + fmt(state.warnings.length - 5) + ' more';
+    h += '</div>';
+    box.innerHTML = h;
+  }
+
+  /* ---------- render: push plan ---------- */
+  function renderPushPlan() {
+    const box = $('#preview2');
+    if (!state.sql) {
+      box.innerHTML = '<div class="empty">No SQL to push yet</div>';
+      return;
+    }
+
+    const totalRows  = state.runnable.reduce((a, s) => a + s.rows, 0);
+    const totalBytes = state.runnable.reduce((a, s) => a + s.size, 0);
+    const skipped    = state.statements.filter(s => !s.allowed);
+
+    let h = '<div class="summary">';
+    h += `<span class="pill ok">${state.runnable.length} will run</span>`;
+    if (skipped.length) h += `<span class="pill warn">${skipped.length} skipped</span>`;
+    if (totalRows)  h += `<span class="pill">${fmt(totalRows)} rows total</span>`;
+    if (totalBytes) h += `<span class="pill">${fmt(totalBytes)} bytes</span>`;
+    h += '</div>';
+
+    h += '<div class="stmt-list">';
+    for (const s of state.runnable) {
+      h += `<div class="stmt">`;
+      h += `<div class="stmt-head">`;
+      h += `<span class="stmt-verb">${esc(s.verb)}</span>`;
+      if (s.table) h += `<span class="stmt-table">${esc(s.table)}</span>`;
+      h += `<span class="stmt-rows">` +
+           (s.rows ? fmt(s.rows) + ' rows · ' : '') + fmt(s.size) + ' B' +
+           `</span>`;
+      h += `</div></div>`;
+    }
+    h += '</div>';
+
+    if (skipped.length) {
+      const verbs = [...new Set(skipped.map(s => s.verb))].join(', ');
+      h += `<div class="hint" style="margin-top:8px">` +
+           `${skipped.length} control statement${skipped.length === 1 ? '' : 's'} skipped ` +
+           `(${esc(verbs)}) — proxy allows ${ALLOWED.join(' / ')} only.` +
+           `</div>`;
+    }
+
+    box.innerHTML = h;
+  }
+
+  /* ---------- render: execution log ---------- */
+  function renderLog() {
+    const box = $('#log');
+    const ok      = state.logs.filter(e => e.status === 'ok').length;
+    const failed  = state.logs.filter(e => e.status === 'error').length;
+    const running = state.logs.filter(e => e.status === 'running').length;
+    const pending = state.logs.filter(e => e.status === 'pending').length;
+    const aborted = state.logs.filter(e => e.status === 'aborted').length;
+
+    let h = '<div class="log-head">';
+    if (ok)      h += `<span class="pill ok">${ok} ok</span>`;
+    if (failed)  h += `<span class="pill bad">${failed} failed</span>`;
+    if (running) h += `<span class="pill">${running} running</span>`;
+    if (pending && !state.running) h += `<span class="pill warn">${pending} pending</span>`;
+    if (aborted) h += `<span class="pill">${aborted} aborted</span>`;
+    if (!ok && !failed && !running && state.logs.length)
+      h += `<span class="pill">0 / ${state.logs.length}</span>`;
+    h += '</div>';
+
+    h += '<div class="log-list">';
+    for (const e of state.logs) {
+      const label = e.table || e.verb;
+      const icon =
+        e.status === 'ok'      ? '✓' :
+        e.status === 'error'   ? '✗' :
+        e.status === 'running' ? '⋯' :
+        e.status === 'aborted' ? '⊘' : '·';
+      h += `<div class="log-item ${e.status}">`;
+      h += `<span class="log-icon">${icon}</span>`;
+      h += `<span class="log-label">${esc(label)}</span>`;
+      if (e.status === 'ok') {
+        h += `<span class="log-meta">${fmt(e.changes)} row${e.changes === 1 ? '' : 's'}</span>`;
+      } else if (e.status === 'error') {
+        h += `<span class="log-meta err" title="${esc(e.error)}">${esc(e.error.slice(0, 90))}</span>`;
+      } else if (e.status === 'running') {
+        h += `<span class="log-meta">running…</span>`;
+      } else if (e.status === 'aborted') {
+        h += `<span class="log-meta">aborted</span>`;
+      } else {
+        h += `<span class="log-meta">pending · ${fmt(e.rows)} rows</span>`;
+      }
+      h += `</div>`;
+    }
+    h += '</div>';
+
+    box.innerHTML = h;
+  }
+
+  /* ---------- button state ---------- */
+  function updateButtons() {
+    const hasSQL = !!state.sql;
+    const hasKey = !!$('#apiKey').value.trim();
+    const running = state.running;
+
+    $('#pushBtn').style.display  = running ? 'none' : '';
+    $('#stopBtn').style.display  = running ? ''     : 'none';
+
+    $('#pushBtn').disabled = !hasSQL || !hasKey || running;
+    $('#copyBtn').disabled = !hasSQL || running;
+    $('#dlBtn').disabled   = !hasSQL || running;
+  }
+
+  /* ---------- file loading ---------- */
+  function handleFile(file) {
+    if (!file) return;
+    $('#err').textContent = '';
+    $('#badge').textContent = 'reading…';
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const html = String(reader.result || '');
+        const result = OrgExtract.parseTree(html);
+
+        if (!result.items.length) {
+          $('#badge').textContent = 'no match';
+          $('#err').textContent = 'No orgUnit entries found in the snippet';
+          return;
+        }
+
+        state.allItems = result.items;
+        state.levelCounts = result.levelCounts;
+        state.duplicates = result.duplicates;
+        state.skippedExtract = result.skipped;
+        state.selectedLevels = new Set(Object.keys(state.levelCounts).map(Number));
+
+        $('#badge').textContent = state.allItems.length.toLocaleString() + ' items';
+
+        $('#previewCard').hidden = false;
+        $('#summaryCard').hidden = false;
+        $('#apiCard').hidden = false;
+
+        renderLevels();
+        rebuildFromFilter();
+
+        const parts = ['Extracted ' + fmt(state.allItems.length) + ' orgUnits'];
+        if (state.duplicates > 0) parts.push(state.duplicates + ' duplicates');
+        if (state.skippedExtract > 0) parts.push(state.skippedExtract + ' skipped');
+        toast(parts.join(' · '));
+      } catch (err) {
+        console.error(err);
+        $('#badge').textContent = 'error';
+        $('#err').textContent = 'Parse failed: ' + err.message;
+      }
+    };
+    reader.onerror = () => {
+      $('#badge').textContent = 'error';
+      toast('Could not read the file');
+    };
+    reader.readAsText(file);
+  }
+
+  /* ---------- copy / download helpers ---------- */
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  $('#copyBtn').addEventListener('click', async () => {
+    if (!state.sql) return;
+    const ok = await copyText(state.sql);
+    toast(ok ? 'Copied SQL (' + fmt(state.sql.length) + ' chars) ✓' : 'Copy failed — try Download');
+  });
+
+  $('#dlBtn').addEventListener('click', () => {
+    if (!state.sql) return;
+    const blob = new Blob([state.sql], { type: 'application/sql' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'org.sql';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast('Downloading org.sql');
+  });
+
+  $('#dlNestedBtn').addEventListener('click', () => {
+    if (!state.filteredTree) return;
+    const json = JSON.stringify(state.filteredTree, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'nested.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast('Downloading nested.json');
+  });
+
+  /* ---------- push ---------- */
+  async function push() {
+    if (state.running) return;
+
+    const apiKey = $('#apiKey').value.trim();
+    if (!apiKey) { toast('Enter API key first'); return; }
+    if (!state.runnable.length) { toast('No runnable statements'); return; }
+
+    state.running = true;
+    state.aborter = new AbortController();
+    state.logs = state.runnable.map(s => ({
+      ...s, status: 'pending', changes: 0, error: null
+    }));
+
+    updateButtons();
+    $('#logCard').style.display = '';
+    renderLog();
+
+    const endpoint = $('#endpoint').value.trim();
+
+    for (let i = 0; i < state.logs.length; i++) {
+      if (!state.running) break;
+      const entry = state.logs[i];
+      entry.status = 'running';
+      renderLog();
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-API-Key': apiKey
+          },
+          body: JSON.stringify({ sql: entry.sql }),
+          signal: state.aborter.signal
+        });
+
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+
+        entry.status = 'ok';
+        entry.changes = json.changes ?? 0;
+      } catch (e) {
+        if (e.name === 'AbortError') {
+          entry.status = 'aborted';
+          break;
+        }
+        entry.status = 'error';
+        entry.error = e.message || String(e);
+      }
+
+      renderLog();
+      await new Promise(r => setTimeout(r, 50));
+    }
+
+    for (const e of state.logs) {
+      if (e.status === 'pending') e.status = 'aborted';
+    }
+
+    state.running = false;
+    state.aborter = null;
+    updateButtons();
+    renderLog();
+
+    const ok     = state.logs.filter(e => e.status === 'ok').length;
+    const failed = state.logs.filter(e => e.status === 'error').length;
+
+    if (failed) toast(`${failed} failed, ${ok} succeeded`);
+    else if (ok === state.logs.length) toast(`✓ All ${ok} succeeded`);
+    else toast(`${ok} succeeded`);
+  }
+
+  function stop() {
+    if (!state.running || !state.aborter) return;
+    state.running = false;
+    try { state.aborter.abort(); } catch (e) {}
+  }
+
+  $('#pushBtn').addEventListener('click', push);
+  $('#stopBtn').addEventListener('click', stop);
+
+  /* ---------- file input + drop ---------- */
+  const input = $('#fileInput');
+  input.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    input.value = '';
+    handleFile(file);
+  });
+
+  const dz = $('#dropzone');
+  ['dragenter','dragover'].forEach((ev) => {
+    dz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dz.classList.add('drag');
+    });
+  });
+  ['dragleave','drop'].forEach((ev) => {
+    dz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dz.classList.remove('drag');
+    });
+  });
+  dz.addEventListener('drop', (e) => {
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  });
+
+  /* ---------- level buttons ---------- */
+  $('#selectAllBtn').addEventListener('click', () => {
+    state.selectedLevels = new Set(Object.keys(state.levelCounts).map(Number));
+    renderLevels();
+    rebuildFromFilter();
+  });
+  $('#selectNoneBtn').addEventListener('click', () => {
+    state.selectedLevels = new Set();
+    renderLevels();
+    rebuildFromFilter();
+  });
+
+  /* ---------- API key persistence ---------- */
+  try {
+    const saved = localStorage.getItem('jebar_api_key');
+    if (saved) $('#apiKey').value = saved;
+  } catch (e) {}
+
+  $('#apiKey').addEventListener('input', updateButtons);
+  $('#apiKey').addEventListener('change', (e) => {
+    try { localStorage.setItem('jebar_api_key', e.target.value); } catch (e) {}
+  });
+
+  /* ---------- toast ---------- */
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  /* ---------- initial ---------- */
+  updateButtons();
+
+})();
+</script>
+
+</body>
+</html>
