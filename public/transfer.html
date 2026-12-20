@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1014">
+<title>tblTemp → tblValue</title>
+<style>
+:root{
+  --bg:#0e1014; --card:#161a21; --card2:#1b2029; --line:#242a35;
+  --fg:#e7eaf1; --muted:#8d95a8; --acc:#5b9dff; --ok:#38c172; --warn:#f2b53b;
+  --bad:#ff8b8b;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);color:var(--fg);
+  padding-bottom:calc(72px + env(safe-area-inset-bottom));
+  overscroll-behavior-y:contain;
+}
+header{
+  position:sticky;top:0;z-index:20;
+  background:rgba(14,16,20,.92);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  display:flex;align-items:center;gap:8px;
+}
+header h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.2px}
+header .sub{font-size:11px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  margin:10px;padding:12px;
+}
+.card h2{
+  font-size:11px;text-transform:uppercase;letter-spacing:.9px;
+  color:var(--muted);margin:0 0 10px;font-weight:650;
+}
+
+.field{display:block;margin-bottom:10px}
+.field:last-child{margin-bottom:0}
+.field > span{
+  display:block;font-size:11px;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;font-weight:650;
+}
+.field input{
+  width:100%;background:var(--card2);border:1px solid var(--line);
+  border-radius:10px;padding:9px 11px;color:var(--fg);font-size:13px;
+  outline:none;font-family:var(--mono);
+}
+.field input:focus{border-color:var(--acc)}
+.field input[readonly]{color:var(--muted);cursor:default}
+
+.btn{
+  height:36px;padding:0 14px;border-radius:10px;border:1px solid transparent;
+  font-size:12.5px;font-weight:650;cursor:pointer;
+  background:var(--acc);color:#07101f;transition:.15s;
+  white-space:nowrap;
+}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.ghost{background:var(--card2);color:var(--fg);border-color:var(--line)}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{
+  background:var(--card2);border:1px solid var(--line);border-radius:10px;
+  padding:10px 11px;
+}
+.tile .v{font-size:18px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.tile .l{font-size:10.5px;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.5px;margin-top:3px}
+.tile.total{border-color:rgba(91,157,255,.35);background:rgba(91,157,255,.08)}
+.tile.total .v{color:var(--acc)}
+.tile.warn{border-color:rgba(242,181,59,.35);background:rgba(242,181,59,.05)}
+.tile.warn .v{color:var(--warn)}
+.tile.bad{border-color:rgba(255,139,139,.35);background:rgba(255,139,139,.05)}
+.tile.bad .v{color:var(--bad)}
+
+.breakdown{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.pill{
+  font-size:11px;padding:3px 8px;border-radius:99px;
+  background:rgba(91,157,255,.13);color:#a8c8ff;border:1px solid rgba(91,157,255,.22);
+  font-variant-numeric:tabular-nums;
+}
+.pill.ok{background:rgba(56,193,114,.13);color:#7fdca6;border-color:rgba(56,193,114,.22)}
+.pill.warn{background:rgba(242,181,59,.13);color:#f2cf87;border-color:rgba(242,181,59,.22)}
+.pill.bad{background:rgba(255,139,139,.13);color:var(--bad);border-color:rgba(255,139,139,.22)}
+
+.warnbox{
+  background:rgba(242,181,59,.08);border:1px solid rgba(242,181,59,.25);
+  border-radius:10px;padding:9px 10px;font-size:12px;color:#f2cf87;
+  margin-top:8px;
+}
+.warnbox b{display:block;margin-bottom:3px}
+
+.section-label{
+  font-size:11px;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.5px;margin:14px 0 6px;font-weight:650;
+}
+.section-label:first-child{margin-top:0}
+
+.preview-wrap{
+  overflow:auto;-webkit-overflow-scrolling:touch;
+  border-radius:10px;border:1px solid var(--line);background:var(--card2);
+  max-height:360px;
+}
+table.preview-tab{width:100%;border-collapse:collapse;font-size:11px}
+table.preview-tab th{
+  text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;
+  color:var(--muted);font-weight:650;padding:6px 9px;
+  background:var(--card2);border-bottom:1px solid var(--line);
+  position:sticky;top:0;white-space:nowrap;
+}
+table.preview-tab td{
+  padding:4px 9px;border-bottom:1px solid #1a1f27;
+  vertical-align:middle;
+}
+table.preview-tab tr:last-child td{border-bottom:0}
+table.preview-tab td.num{color:#9cc0ff;font-variant-numeric:tabular-nums;text-align:right}
+table.preview-tab td.str{font-family:var(--mono);font-size:10px;color:var(--muted)}
+table.preview-tab td.name{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.preview-tab .type-tag{
+  display:inline-block;font-size:9px;padding:1px 5px;border-radius:99px;
+  background:rgba(91,157,255,.15);color:#a8c8ff;margin-left:5px;
+  text-transform:uppercase;font-weight:700;
+}
+
+.check{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;background:var(--card2);
+  border:1px solid var(--line);border-radius:10px;
+  cursor:pointer;user-select:none;margin-bottom:10px;
+}
+.check input{accent-color:var(--acc);margin:0;cursor:pointer}
+.check .label{font-size:12.5px}
+.check .sub{font-size:11px;color:var(--muted);margin-top:2px}
+
+details.sql-details{
+  margin-top:10px;
+  background:var(--card2);border:1px solid var(--line);border-radius:10px;
+  padding:0;
+}
+details.sql-details > summary{
+  padding:8px 10px;cursor:pointer;font-size:11.5px;color:var(--muted);
+  list-style:none;user-select:none;
+}
+details.sql-details > summary::-webkit-details-marker{display:none}
+details.sql-details > summary::before{content:'▸ ';margin-right:4px}
+details.sql-details[open] > summary::before{content:'▾ '}
+details.sql-details pre{
+  margin:0;padding:10px;font-family:var(--mono);font-size:10.5px;
+  overflow:auto;max-height:280px;white-space:pre-wrap;word-break:break-word;
+  color:var(--muted);border-top:1px solid var(--line);
+}
+
+.log-list{display:flex;flex-direction:column;gap:5px}
+.log-item{
+  display:flex;align-items:center;gap:8px;
+  background:var(--card2);border:1px solid var(--line);
+  border-radius:9px;padding:10px 12px;font-size:12.5px;transition:.2s;
+}
+.log-item.ok{border-color:rgba(56,193,114,.35);background:rgba(56,193,114,.05)}
+.log-item.error{border-color:rgba(255,139,139,.35);background:rgba(255,139,139,.05)}
+.log-item.running{border-color:rgba(91,157,255,.5);background:rgba(91,157,255,.08)}
+.log-item.aborted{opacity:.6}
+.log-icon{
+  width:22px;height:22px;flex:0 0 22px;border-radius:50%;
+  display:grid;place-items:center;font-size:12px;font-weight:700;
+  background:#242a35;color:var(--muted);
+}
+.log-item.ok .log-icon{background:rgba(56,193,114,.25);color:var(--ok)}
+.log-item.error .log-icon{background:rgba(255,139,139,.25);color:var(--bad)}
+.log-item.running .log-icon{background:rgba(91,157,255,.3);color:var(--acc)}
+.log-label{font-weight:600;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-meta{
+  margin-left:auto;font-size:11px;color:var(--muted);
+  font-variant-numeric:tabular-nums;flex:0 0 auto;
+}
+.log-meta.err{color:var(--bad);max-width:65%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  display:flex;gap:8px;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  background:rgba(14,16,20,.94);backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);
+}
+.bar button{
+  height:44px;border-radius:12px;border:1px solid transparent;
+  font-size:14px;font-weight:650;cursor:pointer;
+  transition:.15s;flex:1;
+}
+.bar button.primary{flex:2;background:var(--acc);color:#07101f}
+.bar button.stop{flex:2;background:var(--bad);color:#1a0505}
+.bar button:active{transform:scale(.985)}
+.bar button:disabled{opacity:.35;cursor:not-allowed;transform:none}
+
+#toast{
+  position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));
+  transform:translate(-50%,14px);z-index:50;
+  background:#222b38;color:#e7eaf1;border:1px solid #313b4c;
+  padding:9px 16px;border-radius:99px;font-size:12.5px;font-weight:600;
+  opacity:0;pointer-events:none;transition:.22s;white-space:nowrap;
+  max-width:calc(100vw - 40px);text-align:center;overflow:hidden;text-overflow:ellipsis;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+.empty{color:var(--muted);font-size:12.5px;text-align:center;padding:22px 8px}
+.err{color:#ff8b8b;font-size:12px;margin-top:8px}
+.hint{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.4}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>tblTemp → tblValue</h1>
+  <span class="sub" id="badge">ready</span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1 · API</h2>
+    <label class="field">
+      <span>Lookup endpoint</span>
+      <input id="lookupEndpoint" type="url"
+             value="https://jebar-data.vercel.app/api/lookup" readonly>
+    </label>
+    <label class="field">
+      <span>Batch endpoint</span>
+      <input id="batchEndpoint" type="url"
+             value="https://jebar-data.vercel.app/api/db-batch" readonly>
+    </label>
+    <label class="field">
+      <span>Query endpoint</span>
+      <input id="dbEndpoint" type="url"
+             value="https://jebar-data.vercel.app/api/db" readonly>
+    </label>
+    <label class="field">
+      <span>API Key (X-API-Key)</span>
+      <input id="apiKey" type="password" placeholder="paste your key" autocomplete="off">
+    </label>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn" id="loadBtn" type="button">Load</button>
+      <span class="hint" id="loadStatus" style="margin:0">fetch lookup + tblTemp</span>
+    </div>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section class="card" id="summaryCard" hidden>
+    <h2>2 · Summary</h2>
+    <div id="stats"></div>
+    <div id="warn"></div>
+  </section>
+
+  <section class="card" id="previewCard" hidden>
+    <h2>3 · Transfer preview</h2>
+    <div id="preview"></div>
+  </section>
+
+  <section class="card" id="transferCard" hidden>
+    <h2>4 · Transfer</h2>
+    <div id="transferControls"></div>
+  </section>
+
+  <section class="card" id="logCard" hidden>
+    <h2>5 · Log</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<div class="bar">
+  <button id="transferBtn" class="primary" disabled>Transfer</button>
+  <button id="stopBtn" class="stop" style="display:none">Stop</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const $ = s => document.querySelector(s);
+  const fmt = n => Number(n).toLocaleString("en-US");
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* The db-batch endpoint's verb allowlist */
+  const ALLOWED = ['SELECT','INSERT','UPDATE','DELETE','ALTER','CREATE','DROP'];
+
+  const state = {
+    lookup: null,        // { org, period, dataelement }
+    periodById: null,    // id → { periodId, name }
+    deById: null,        // id → { uid, name }
+
+    tempRows: null,      // raw tblTemp rows
+    matched: null,       // rows whose uid is now in tblOrg
+    unknown: null,       // rows whose uid is still not in tblOrg
+
+    options: {
+      deleteFromTemp: true
+    },
+
+    sql: null,
+    statements: null,
+    runnable: null,
+
+    running: false,
+    aborter: null,
+    log: null
+  };
+
+  /* =========================================================
+     SQL helpers
+  ========================================================= */
+  function sqlVal(v) {
+    if (v === null || v === undefined) return 'NULL';
+    if (typeof v === 'number') return String(v);
+    return "'" + String(v).replace(/'/g, "''") + "'";
+  }
+
+  function splitStatements(sql) {
+    const out = [];
+    let cur = '';
+    let inStr = false;
+    for (let i = 0; i < sql.length; i++) {
+      const c = sql[i];
+      if (inStr) {
+        cur += c;
+        if (c === "'") {
+          if (sql[i + 1] === "'") { cur += "'"; i++; }
+          else inStr = false;
+        }
+      } else {
+        if (c === "'") { inStr = true; cur += c; }
+        else if (c === ';') {
+          if (cur.trim()) out.push(cur.trim());
+          cur = '';
+        } else {
+          cur += c;
+        }
+      }
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+
+  function parseStatement(stmt) {
+    const vm = stmt.match(/^\s*([A-Za-z]+)\b/);
+    const verb = vm ? vm[1].toUpperCase() : '?';
+    const tm = stmt.match(/(?:INSERT\s+INTO|DELETE\s+FROM)\s+([A-Za-z_][A-Za-z0-9_]*)/i);
+    const table = tm ? tm[1] : null;
+    return {
+      sql: stmt, verb, table,
+      allowed: ALLOWED.includes(verb),
+      rows: verb === 'INSERT' ? countValueRows(stmt) : 0,
+      size: stmt.length
+    };
+  }
+
+  function countValueRows(sql) {
+    const m = sql.match(/VALUES\s*([\s\S]*?)(?:\s+ON\s+CONFLICT|\s*$)/i);
+    if (!m) return 0;
+    const v = m[1];
+    let count = 0, depth = 0, inStr = false;
+    for (let i = 0; i < v.length; i++) {
+      const c = v[i];
+      if (inStr) {
+        if (c === "'") {
+          if (v[i + 1] === "'") i++;
+          else inStr = false;
+        }
+      } else {
+        if (c === "'") inStr = true;
+        else if (c === '(') { if (depth === 0) count++; depth++; }
+        else if (c === ')') depth--;
+      }
+    }
+    return count;
+  }
+
+  /* =========================================================
+     Fetch lookup + tblTemp
+  ========================================================= */
+  async function fetchLookup(apiKey) {
+    const ep = $('#lookupEndpoint').value.trim();
+    const res = await fetch(ep, {
+      method: 'GET',
+      headers: { 'X-API-Key': apiKey },
+      cache: 'no-store'
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || 'lookup HTTP ' + res.status);
+
+    if (!json.org || !json.period || !json.dataelement) {
+      throw new Error('lookup response missing one of {org, period, dataelement}');
+    }
+
+    /* reverse maps for display names */
+    const periodById = {};
+    for (const [periodIdStr, info] of Object.entries(json.period)) {
+      periodById[info.id] = { periodId: periodIdStr, name: info.name };
+    }
+    const deById = {};
+    for (const [deUid, info] of Object.entries(json.dataelement)) {
+      deById[info.id] = { uid: deUid, name: info.name };
+    }
+
+    return { lookup: json, periodById, deById };
+  }
+
+  async function fetchTemp(apiKey) {
+    const ep = $('#dbEndpoint').value.trim();
+    const res = await fetch(ep, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+      body: JSON.stringify({
+        sql: 'SELECT uid, periodId, dataelementId, value FROM tblTemp'
+      })
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || 'tblTemp query HTTP ' + res.status);
+    return json.rows || [];
+  }
+
+  /* =========================================================
+     Compute transfer plan
+  ========================================================= */
+  function computePlan() {
+    const orgMap = state.lookup.org || {};
+    const matched = [];
+    const unknown = [];
+
+    for (const row of state.tempRows) {
+      const o = orgMap[row.uid];
+      const p = state.periodById[row.periodId];
+      const de = state.deById[row.dataelementId];
+
+      const base = {
+        uid: row.uid,
+        periodId: row.periodId,
+        periodName: p ? p.name : '(unknown period)',
+        dataelementId: row.dataelementId,
+        dataElementName: de ? de.name : '(unknown DE)',
+        value: row.value
+      };
+
+      if (o) {
+        matched.push({
+          ...base,
+          orgId: o.id,
+          orgName: o.name,
+          orgTypeName: o.typeName || null
+        });
+      } else {
+        unknown.push(base);
+      }
+    }
+
+    matched.sort((a, b) =>
+      a.uid.localeCompare(b.uid) ||
+      a.periodId - b.periodId ||
+      a.dataelementId - b.dataelementId
+    );
+    unknown.sort((a, b) =>
+      a.uid.localeCompare(b.uid) ||
+      a.periodId - b.periodId ||
+      a.dataelementId - b.dataelementId
+    );
+
+    state.matched = matched;
+    state.unknown = unknown;
+    state.sql = buildTransferSQL(matched, unknown, state.options.deleteFromTemp);
+
+    state.statements = splitStatements(state.sql).map(parseStatement);
+    state.runnable   = state.statements.filter(s => s.allowed);
+  }
+
+  /* =========================================================
+     SQL generation
+  ========================================================= */
+  function buildTransferSQL(matched, unknown, deleteFromTemp) {
+    const L = [];
+    L.push('PRAGMA foreign_keys = ON;');
+    L.push('BEGIN TRANSACTION;');
+    L.push('');
+
+    if (matched.length) {
+      const CHUNK = 400;
+      for (let i = 0; i < matched.length; i += CHUNK) {
+        const slice = matched.slice(i, i + CHUNK);
+        const valuesList = slice.map(r =>
+          '  (' + [r.orgId, r.periodId, r.dataelementId, sqlVal(r.value)].join(', ') + ')'
+        ).join(',\n');
+        L.push(
+          'INSERT INTO tblValue (orgId, periodId, dataelementId, value) VALUES\n' +
+          valuesList + '\n' +
+          'ON CONFLICT(orgId, periodId, dataelementId) DO UPDATE SET value = excluded.value;'
+        );
+      }
+    }
+
+   // if (deleteFromTemp && matched.length) {
+//      const uids = [...new Set(matched.map(r => r.uid))];
+   //   L.push('');
+    //  const CHUNK = 500;
+     // for (let i = 0; i < uids.length; i += CHUNK) {
+   //     const slice = uids.slice(i, i + CHUNK);
+  //      const quoted = slice.map(u => sqlVal(u)).join(', ');
+     //   L.push(`DELETE FROM tblTemp WHERE uid IN (${quoted});`);
+   //   }
+//    }
+    
+    if (deleteFromTemp && matched.length) {
+  L.push('');
+  const CHUNK = 400;
+  for (let i = 0; i < matched.length; i += CHUNK) {
+    const slice = matched.slice(i, i + CHUNK);
+    const valuesList = slice.map(r =>
+      '  (' + [sqlVal(r.uid), r.periodId, r.dataelementId].join(', ') + ')'
+    ).join(',\n');
+    L.push(
+      'DELETE FROM tblTemp WHERE (uid, periodId, dataelementId) IN (VALUES\n' +
+      valuesList + '\n);'
+    );
+  }
+}
+
+    L.push('');
+    L.push('COMMIT;');
+    return L.join('\n');
+  }
+
+  /* =========================================================
+     Load flow
+  ========================================================= */
+  async function load() {
+    const apiKey = $('#apiKey').value.trim();
+    if (!apiKey) { toast('Enter API key first'); return; }
+
+    $('#err').textContent = '';
+    $('#loadStatus').textContent = 'loading lookup…';
+    $('#loadStatus').style.color = 'var(--muted)';
+    $('#loadBtn').disabled = true;
+    $('#badge').textContent = 'loading…';
+
+    try {
+      const { lookup, periodById, deById } = await fetchLookup(apiKey);
+      state.lookup = lookup;
+      state.periodById = periodById;
+      state.deById = deById;
+
+      $('#loadStatus').textContent = 'loading tblTemp…';
+      const tempRows = await fetchTemp(apiKey);
+      state.tempRows = tempRows;
+
+      computePlan();
+      render();
+
+      const matchedCount = state.matched.length;
+      const unknownCount = state.unknown.length;
+      $('#loadStatus').textContent =
+        `${fmt(tempRows.length)} tblTemp rows · ${fmt(matchedCount)} matched · ${fmt(unknownCount)} unknown`;
+      $('#loadStatus').style.color = matchedCount > 0 ? 'var(--ok)' : 'var(--muted)';
+      $('#badge').textContent = fmt(tempRows.length) + ' rows';
+
+      toast('Loaded ' + fmt(tempRows.length) + ' tblTemp rows');
+    } catch (e) {
+      $('#loadStatus').textContent = 'error: ' + e.message;
+      $('#loadStatus').style.color = 'var(--bad)';
+      $('#err').textContent = e.message;
+      $('#badge').textContent = 'error';
+      toast('Load failed: ' + e.message.slice(0, 60));
+    } finally {
+      $('#loadBtn').disabled = false;
+    }
+  }
+
+  /* =========================================================
+     Render
+  ========================================================= */
+  function render() {
+    renderSummary();
+    renderPreview();
+    renderTransfer();
+
+    $('#summaryCard').hidden = false;
+    $('#previewCard').hidden = false;
+    $('#transferCard').hidden = false;
+
+    updateButtons();
+  }
+
+  function renderSummary() {
+    const total = state.tempRows.length;
+    const matched = state.matched.length;
+    const unknown = state.unknown.length;
+    const distinctMatched = new Set(state.matched.map(r => r.uid)).size;
+    const distinctUnknown = new Set(state.unknown.map(r => r.uid)).size;
+
+    let h = '<div class="grid">';
+    h += `<div class="tile"><div class="v">${fmt(total)}</div><div class="l">Total tblTemp rows</div></div>`;
+    h += `<div class="tile ${matched ? 'total' : ''}"><div class="v">${fmt(matched)}</div><div class="l">Will transfer</div></div>`;
+    h += `<div class="tile ${unknown ? 'warn' : ''}"><div class="v">${fmt(unknown)}</div><div class="l">Still unknown</div></div>`;
+    h += '</div>';
+
+    let pills = '';
+    if (distinctMatched) pills += `<span class="pill ok">${fmt(distinctMatched)} distinct uids match</span>`;
+    if (distinctUnknown) pills += `<span class="pill warn">${fmt(distinctUnknown)} distinct uids still unknown</span>`;
+    if (pills) h += '<div class="breakdown">' + pills + '</div>';
+
+    $('#stats').innerHTML = h;
+
+    if (total === 0) {
+      $('#warn').innerHTML =
+        '<div class="warnbox"><b>tblTemp is empty</b>' +
+        'No orphan data to transfer. Run the DHIS2 → tblValue tool first if you expect rows here.</div>';
+    } else if (matched === 0) {
+      $('#warn').innerHTML =
+        '<div class="warnbox"><b>Nothing to transfer</b>' +
+        'All ' + fmt(total) + ' tblTemp rows reference orgUnits that are still not in tblOrg. ' +
+        'Populate tblOrg with those uids, then click Load again.</div>';
+    } else if (unknown > 0) {
+      $('#warn').innerHTML =
+        '<div class="warnbox"><b>' + fmt(unknown) + ' rows still cannot transfer</b>' +
+        'Their orgUnit uids are not in tblOrg yet. They stay in tblTemp after the transfer.</div>';
+    } else {
+      $('#warn').innerHTML = '';
+    }
+  }
+
+  function renderPreview() {
+    let h = '';
+
+    /* ---- matched (will transfer) ---- */
+    h += '<div class="section-label">Matched — will transfer to tblValue' +
+         (state.matched.length ? ' (' + fmt(state.matched.length) + ')' : '') + '</div>';
+
+    if (!state.matched.length) {
+      h += '<div class="empty">No matched rows</div>';
+    } else {
+      const shown = state.matched.slice(0, 200);
+      h += '<div class="preview-wrap"><table class="preview-tab">';
+      h += '<thead><tr>' +
+           '<th>#</th><th>uid</th><th>orgId</th><th>org</th>' +
+           '<th>periodId</th><th>period</th><th>deId</th><th>dataelement</th><th>value</th>' +
+           '</tr></thead><tbody>';
+
+      shown.forEach((r, i) => {
+        const orgCell = esc(r.orgName) +
+          (r.orgTypeName ? `<span class="type-tag">${esc(r.orgTypeName)}</span>` : '');
+        h += '<tr>';
+        h += `<td class="num">${i + 1}</td>`;
+        h += `<td class="str">${esc(r.uid)}</td>`;
+        h += `<td class="num">${r.orgId}</td>`;
+        h += `<td class="name" title="${esc(r.orgName)}">${orgCell}</td>`;
+        h += `<td class="num">${r.periodId}</td>`;
+        h += `<td class="name">${esc(r.periodName)}</td>`;
+        h += `<td class="num">${r.dataelementId}</td>`;
+        h += `<td class="name">${esc(r.dataElementName)}</td>`;
+        h += `<td class="str">${esc(r.value)}</td>`;
+        h += '</tr>';
+      });
+      h += '</tbody></table></div>';
+
+      if (state.matched.length > shown.length) {
+        h += `<div class="hint" style="margin-top:6px">Showing first ${fmt(shown.length)} of ${fmt(state.matched.length)} rows</div>`;
+      }
+    }
+
+    /* ---- unknown (stays in tblTemp) ---- */
+    if (state.unknown.length) {
+      h += '<div class="section-label">Still unknown — stays in tblTemp (' +
+           fmt(state.unknown.length) + ')</div>';
+      const shown = state.unknown.slice(0, 100);
+      h += '<div class="preview-wrap"><table class="preview-tab">';
+      h += '<thead><tr>' +
+           '<th>#</th><th>uid</th><th>periodId</th><th>period</th>' +
+           '<th>deId</th><th>dataelement</th><th>value</th>' +
+           '</tr></thead><tbody>';
+
+      shown.forEach((r, i) => {
+        h += '<tr>';
+        h += `<td class="num">${i + 1}</td>`;
+        h += `<td class="str">${esc(r.uid)}</td>`;
+        h += `<td class="num">${r.periodId}</td>`;
+        h += `<td class="name">${esc(r.periodName)}</td>`;
+        h += `<td class="num">${r.dataelementId}</td>`;
+        h += `<td class="name">${esc(r.dataElementName)}</td>`;
+        h += `<td class="str">${esc(r.value)}</td>`;
+        h += '</tr>';
+      });
+      h += '</tbody></table></div>';
+
+      if (state.unknown.length > shown.length) {
+        h += `<div class="hint" style="margin-top:6px">Showing first ${fmt(shown.length)} of ${fmt(state.unknown.length)} rows</div>`;
+      }
+    }
+
+    $('#preview').innerHTML = h;
+  }
+
+  function renderTransfer() {
+    const matched = state.matched.length;
+    const unknown = state.unknown.length;
+    const runnable = state.runnable.length;
+
+    let h = '';
+
+    /* ---- options ---- */
+    h += '<label class="check">';
+    h += '<input type="checkbox" id="optDelete" ' +
+         (state.options.deleteFromTemp ? 'checked' : '') + '>';
+    h += '<div>';
+    h += '<div class="label">Delete transferred rows from tblTemp</div>';
+    h += '<div class="sub">Uncheck to keep the rows for audit — tblValue still receives them</div>';
+    h += '</div>';
+    h += '</label>';
+
+    /* ---- statement summary ---- */
+    if (matched > 0) {
+      const insertStmts = state.runnable.filter(s => s.verb === 'INSERT').length;
+      const deleteStmts = state.runnable.filter(s => s.verb === 'DELETE').length;
+
+      h += '<div class="breakdown" style="margin-top:10px">';
+      h += `<span class="pill ok">${fmt(matched)} rows → tblValue</span>`;
+      if (state.options.deleteFromTemp) {
+        h += `<span class="pill">${fmt(unknown)} rows stay in tblTemp</span>`;
+      } else {
+        h += `<span class="pill warn">no DELETE — all ${fmt(matched + unknown)} rows stay in tblTemp</span>`;
+      }
+      h += `<span class="pill">${fmt(insertStmts + deleteStmts)} runnable statement${(insertStmts + deleteStmts) === 1 ? '' : 's'}</span>`;
+      h += '</div>';
+    }
+
+    /* ---- SQL preview ---- */
+    if (state.sql) {
+      const preview = state.sql.length > 800
+        ? state.sql.slice(0, 800) + '\n…'
+        : state.sql;
+      h += '<details class="sql-details">';
+      h += `<summary>Show SQL (${fmt(state.sql.length)} chars)</summary>`;
+      h += '<pre>' + esc(preview) + '</pre>';
+      h += '</details>';
+    }
+
+    $('#transferControls').innerHTML = h;
+
+    /* wire options */
+    const optDelete = $('#optDelete');
+    if (optDelete) {
+      optDelete.addEventListener('change', () => {
+        state.options.deleteFromTemp = optDelete.checked;
+        computePlan();
+        renderTransfer();
+        renderSummary();
+        renderPreview();
+      });
+    }
+  }
+
+  function renderLog() {
+    const box = $('#log');
+    const e = state.log;
+    if (!e) { box.innerHTML = '<div class="empty">No transfer yet</div>'; return; }
+
+    const icon =
+      e.status === 'ok'      ? '✓' :
+      e.status === 'error'   ? '✗' :
+      e.status === 'running' ? '⋯' :
+      e.status === 'aborted' ? '⊘' : '·';
+
+    let h = '<div class="log-list">';
+    h += `<div class="log-item ${e.status}">`;
+    h += `<span class="log-icon">${icon}</span>`;
+    h += `<span class="log-label">${esc(e.label)}</span>`;
+    if (e.status === 'ok') {
+      h += `<span class="log-meta">${fmt(e.changes)} row${e.changes === 1 ? '' : 's'}</span>`;
+    } else if (e.status === 'error') {
+      h += `<span class="log-meta err" title="${esc(e.error)}">${esc(e.error.slice(0, 120))}</span>`;
+    } else if (e.status === 'running') {
+      h += `<span class="log-meta">running…</span>`;
+    } else if (e.status === 'aborted') {
+      h += `<span class="log-meta">aborted</span>`;
+    }
+    h += `</div>`;
+    h += '</div>';
+
+    box.innerHTML = h;
+  }
+
+  /* =========================================================
+     Button state
+  ========================================================= */
+  function updateButtons() {
+    const hasKey = !!$('#apiKey').value.trim();
+    const running = state.running;
+    const matchedCount = state.matched ? state.matched.length : 0;
+
+    $('#transferBtn').style.display = running ? 'none' : '';
+    $('#stopBtn').style.display     = running ? ''     : 'none';
+
+    $('#transferBtn').disabled = !hasKey || matchedCount === 0 || running;
+  }
+
+  /* =========================================================
+     Transfer
+  ========================================================= */
+  async function transfer() {
+    if (state.running) return;
+
+    const apiKey = $('#apiKey').value.trim();
+    if (!apiKey) { toast('Enter API key first'); return; }
+
+    if (!state.matched.length) { toast('No matched rows — nothing to transfer'); return; }
+
+    const statements = state.runnable.map(s => s.sql);
+    if (!statements.length) { toast('No statements to push'); return; }
+
+    const endpoint = $('#batchEndpoint').value.trim();
+    if (!endpoint) { toast('Batch endpoint not set'); return; }
+
+    const insertCount = state.runnable.filter(s => s.verb === 'INSERT').length;
+    const deleteCount = state.runnable.filter(s => s.verb === 'DELETE').length;
+    const label = `Transfer · ${fmt(state.matched.length)} rows` +
+                  ` · ${insertCount} INSERT${insertCount === 1 ? '' : 's'}` +
+                  (deleteCount ? ` + ${deleteCount} DELETE${deleteCount === 1 ? '' : 's'}` : '');
+
+    state.running = true;
+    state.aborter = new AbortController();
+    state.log = {
+      label,
+      status: 'running',
+      changes: 0,
+      error: null
+    };
+
+    updateButtons();
+    $('#logCard').hidden = false;
+    renderLog();
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+        body: JSON.stringify({ statements }),
+        signal: state.aborter.signal
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'HTTP ' + res.status);
+
+      state.log.status = 'ok';
+      state.log.changes = json.changes ?? 0;
+
+      const deletedNote = state.options.deleteFromTemp
+        ? ' · deleted ' + fmt(state.matched.length) + ' rows from tblTemp'
+        : ' · tblTemp left intact';
+      toast(`✓ Transferred ${fmt(state.matched.length)} rows${deletedNote}`);
+
+      /* after a successful transfer, refresh the plan */
+      if (state.options.deleteFromTemp) {
+        /* matched rows are gone from tblTemp; re-compute using unknown only */
+        state.matched = [];
+        state.unknown = state.unknown;
+        state.tempRows = state.unknown;
+        state.sql = null;
+        state.statements = [];
+        state.runnable = [];
+        render();
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') {
+        state.log.status = 'aborted';
+        toast('Request aborted — server may still complete the batch');
+      } else {
+        state.log.status = 'error';
+        state.log.error = e.message || String(e);
+        toast('Transfer failed: ' + state.log.error.slice(0, 60));
+      }
+    } finally {
+      state.running = false;
+      state.aborter = null;
+      updateButtons();
+      renderLog();
+    }
+  }
+
+  function stop() {
+    if (!state.running || !state.aborter) return;
+    try { state.aborter.abort(); } catch (_) {}
+  }
+
+  /* =========================================================
+     Wiring
+  ========================================================= */
+  $('#loadBtn').addEventListener('click', load);
+  $('#transferBtn').addEventListener('click', transfer);
+  $('#stopBtn').addEventListener('click', stop);
+
+  /* API key persistence */
+  try {
+    const saved = localStorage.getItem('jebar_api_key');
+    if (saved) $('#apiKey').value = saved;
+  } catch (_) {}
+
+  $('#apiKey').addEventListener('input', updateButtons);
+  $('#apiKey').addEventListener('change', (e) => {
+    try { localStorage.setItem('jebar_api_key', e.target.value); } catch (_) {}
+  });
+
+  /* =========================================================
+     Toast
+  ========================================================= */
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  updateButtons();
+
+})();
+</script>
+
+</body>
+</html>
