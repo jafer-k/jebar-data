@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1014">
+<title>DHIS2 → tblAll</title>
+<style>
+:root{
+  --bg:#0e1014; --card:#161a21; --card2:#1b2029; --line:#242a35;
+  --fg:#e7eaf1; --muted:#8d95a8; --acc:#5b9dff; --ok:#38c172; --warn:#f2b53b;
+  --bad:#ff8b8b;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font:12px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);color:var(--fg);
+  padding-bottom:calc(56px + env(safe-area-inset-bottom));
+  overscroll-behavior-y:contain;
+}
+header{
+  position:sticky;top:0;z-index:20;
+  background:rgba(14,16,20,.94);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);
+  padding:calc(6px + env(safe-area-inset-top)) 10px 6px;
+  display:flex;align-items:center;gap:6px;
+}
+header h1{font-size:13px;margin:0;font-weight:650}
+header .sub{font-size:10px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums}
+
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:8px;
+  margin:6px;padding:8px;
+}
+.card h2{
+  font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;
+  color:var(--muted);margin:0 0 6px;font-weight:700;
+}
+
+.field{display:block;margin-bottom:6px}
+.field:last-child{margin-bottom:0}
+.field > span{
+  display:block;font-size:9.5px;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.3px;margin-bottom:2px;font-weight:650;
+}
+.field input{
+  width:100%;background:var(--card2);border:1px solid var(--line);
+  border-radius:6px;padding:5px 7px;color:var(--fg);font-size:11px;
+  outline:none;font-family:var(--mono);
+}
+.field input:focus{border-color:var(--acc)}
+.field input[readonly]{color:var(--muted);cursor:default;font-size:10px}
+
+.pick{
+  display:flex;align-items:center;gap:8px;
+  border:1px dashed var(--line);border-radius:8px;
+  padding:7px 9px;background:var(--card2);cursor:pointer;
+}
+.pick.ok{border-style:solid;border-color:rgba(56,193,114,.5);background:rgba(56,193,114,.07)}
+.pick .num{
+  width:20px;height:20px;flex:0 0 20px;border-radius:5px;
+  display:grid;place-items:center;font-size:10px;font-weight:700;
+  background:#242a35;color:var(--muted);
+}
+.pick.ok .num{background:rgba(56,193,114,.18);color:var(--ok)}
+.pick .txt{flex:1;min-width:0}
+.pick .txt b{display:block;font-size:11.5px;font-weight:600}
+.pick .txt small{display:block;font-size:10px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick .state{font-size:10px;color:var(--muted);flex:0 0 auto}
+.pick.ok .state{color:var(--ok);font-weight:600}
+
+.btn{
+  height:28px;padding:0 10px;border-radius:6px;border:1px solid transparent;
+  font-size:11px;font-weight:650;cursor:pointer;
+  background:var(--acc);color:#07101f;transition:.15s;
+  white-space:nowrap;
+}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.ghost{background:var(--card2);color:var(--fg);border-color:var(--line)}
+
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+.tile{
+  background:var(--card2);border:1px solid var(--line);border-radius:6px;
+  padding:6px 7px;
+}
+.tile .v{font-size:14px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile .l{font-size:9px;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.3px;margin-top:2px;line-height:1.2}
+.tile.total{border-color:rgba(91,157,255,.35);background:rgba(91,157,255,.08)}
+.tile.total .v{color:var(--acc)}
+.tile.bad{border-color:rgba(255,139,139,.35);background:rgba(255,139,139,.05)}
+.tile.bad .v{color:var(--bad)}
+
+.breakdown{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}
+.pill{
+  font-size:10px;padding:2px 6px;border-radius:99px;line-height:1.3;
+  background:rgba(91,157,255,.13);color:#a8c8ff;border:1px solid rgba(91,157,255,.22);
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.pill.ok{background:rgba(56,193,114,.13);color:#7fdca6;border-color:rgba(56,193,114,.22)}
+.pill.warn{background:rgba(242,181,59,.13);color:#f2cf87;border-color:rgba(242,181,59,.22)}
+.pill.bad{background:rgba(255,139,139,.13);color:var(--bad);border-color:rgba(255,139,139,.22)}
+
+.warnbox{
+  background:rgba(242,181,59,.08);border:1px solid rgba(242,181,59,.25);
+  border-radius:6px;padding:6px 7px;font-size:10.5px;color:#f2cf87;
+  margin-top:6px;line-height:1.35;
+}
+.warnbox b{display:block;margin-bottom:2px;font-size:10px}
+
+.preview-wrap{
+  overflow:auto;-webkit-overflow-scrolling:touch;
+  border-radius:6px;border:1px solid var(--line);background:var(--card2);
+  max-height:280px;
+}
+table.preview-tab{width:100%;border-collapse:collapse;font-size:10px}
+table.preview-tab th{
+  text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.3px;
+  color:var(--muted);font-weight:700;padding:4px 6px;
+  background:var(--card2);border-bottom:1px solid var(--line);
+  position:sticky;top:0;white-space:nowrap;z-index:1;
+}
+table.preview-tab td{
+  padding:3px 6px;border-bottom:1px solid #1a1f27;
+  vertical-align:middle;
+}
+table.preview-tab tr:last-child td{border-bottom:0}
+table.preview-tab td.num{color:#9cc0ff;font-variant-numeric:tabular-nums;text-align:right;font-family:var(--mono)}
+table.preview-tab td.str{font-family:var(--mono);font-size:9.5px;color:var(--muted)}
+table.preview-tab td.name{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.preview-tab .type-tag{
+  display:inline-block;font-size:8px;padding:0 4px;border-radius:99px;
+  background:rgba(91,157,255,.15);color:#a8c8ff;margin-left:3px;
+  text-transform:uppercase;font-weight:700;line-height:1.5;
+}
+
+.log-list{display:flex;flex-direction:column;gap:4px}
+.log-item{
+  display:flex;align-items:center;gap:6px;
+  background:var(--card2);border:1px solid var(--line);
+  border-radius:6px;padding:6px 8px;font-size:11px;transition:.2s;
+}
+.log-item.ok{border-color:rgba(56,193,114,.35);background:rgba(56,193,114,.05)}
+.log-item.error{border-color:rgba(255,139,139,.35);background:rgba(255,139,139,.05)}
+.log-item.running{border-color:rgba(91,157,255,.5);background:rgba(91,157,255,.08)}
+.log-item.aborted{opacity:.6}
+.log-icon{
+  width:16px;height:16px;flex:0 0 16px;border-radius:50%;
+  display:grid;place-items:center;font-size:10px;font-weight:700;
+  background:#242a35;color:var(--muted);
+}
+.log-item.ok .log-icon{background:rgba(56,193,114,.25);color:var(--ok)}
+.log-item.error .log-icon{background:rgba(255,139,139,.25);color:var(--bad)}
+.log-item.running .log-icon{background:rgba(91,157,255,.3);color:var(--acc)}
+.log-label{font-weight:600;min-width:0;font-size:10.5px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-meta{
+  margin-left:auto;font-size:10px;color:var(--muted);
+  font-variant-numeric:tabular-nums;flex:0 0 auto;
+}
+.log-meta.err{color:var(--bad);max-width:65%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  display:flex;gap:6px;
+  padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  background:rgba(14,16,20,.95);backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);
+}
+.bar button{
+  height:34px;border-radius:8px;border:1px solid transparent;
+  font-size:12px;font-weight:650;cursor:pointer;
+  transition:.15s;flex:1;
+}
+.bar button.primary{flex:2;background:var(--acc);color:#07101f}
+.bar button.stop{flex:2;background:var(--bad);color:#1a0505}
+.bar button.ghost{
+  background:var(--card2);color:var(--fg);border-color:var(--line);
+  font-size:11px;
+}
+.bar button:active{transform:scale(.985)}
+.bar button:disabled{opacity:.35;cursor:not-allowed;transform:none}
+
+#toast{
+  position:fixed;left:50%;bottom:calc(58px + env(safe-area-inset-bottom));
+  transform:translate(-50%,10px);z-index:50;
+  background:#222b38;color:#e7eaf1;border:1px solid #313b4c;
+  padding:6px 12px;border-radius:99px;font-size:11px;font-weight:600;
+  opacity:0;pointer-events:none;transition:.2s;white-space:nowrap;
+  max-width:calc(100vw - 24px);text-align:center;overflow:hidden;text-overflow:ellipsis;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+.empty{color:var(--muted);font-size:11px;text-align:center;padding:12px 6px}
+.err{color:#ff8b8b;font-size:10.5px;margin-top:6px;line-height:1.35}
+.hint{font-size:10px;color:var(--muted);margin-top:4px;line-height:1.35}
+
+.prep-row{display:flex;align-items:center;gap:6px;margin-top:8px;
+  padding-top:8px;border-top:1px solid var(--line);flex-wrap:wrap}
+.prep-row .btn{flex:0 0 auto}
+
+.diag-block{
+  margin-bottom:8px;padding-bottom:8px;
+  border-bottom:1px solid var(--line);
+}
+.diag-block:last-child{margin-bottom:0;padding-bottom:0;border-bottom:0}
+.diag-head{
+  display:flex;align-items:center;gap:6px;margin-bottom:4px;
+}
+.diag-icon{
+  width:16px;height:16px;flex:0 0 16px;border-radius:50%;
+  display:grid;place-items:center;font-size:10px;font-weight:700;
+  background:#242a35;color:var(--muted);
+}
+.diag-ok .diag-icon{background:rgba(56,193,114,.25);color:var(--ok)}
+.diag-error .diag-icon{background:rgba(255,139,139,.25);color:var(--bad)}
+.diag-running .diag-icon{background:rgba(91,157,255,.3);color:var(--acc)}
+.diag-title{font-size:11px;font-weight:650;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+table.preview-tab tr.unknown-row td{background:rgba(255,139,139,.05)}
+table.preview-tab tr.unknown-row td.fac-null{color:var(--bad);font-weight:600}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>DHIS2 → tblAll</h1>
+  <span class="sub" id="badge">ready</span>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1 · API</h2>
+    <label class="field">
+      <span>Lookup endpoint</span>
+      <input id="lookupEndpoint" type="url"
+             value="https://jebar-data.vercel.app/api/lookup" readonly>
+    </label>
+    <label class="field">
+      <span>Batch endpoint</span>
+      <input id="batchEndpoint" type="url"
+             value="https://jebar-data.vercel.app/api/db-batch" readonly>
+    </label>
+    <label class="field">
+      <span>Query endpoint (single-statement SELECT)</span>
+      <input id="dbEndpoint" type="url"
+             value="https://jebar-data.vercel.app/api/db" readonly>
+    </label>
+    <label class="field">
+      <span>API Key (X-API-Key)</span>
+      <input id="apiKey" type="password" placeholder="paste your key" autocomplete="off">
+    </label>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+      <button class="btn" id="loadLookupBtn" type="button">Load lookup</button>
+      <span class="hint" id="lookupStatus" style="margin:0">not loaded</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2 · DHIS2 export</h2>
+    <label class="pick" id="pickDhis">
+      <input type="file" accept=".json,application/json" hidden>
+      <span class="num">2</span>
+      <span class="txt"><b>export.json</b><small>dataValueSets</small></span>
+      <span class="state">Choose</span>
+    </label>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section class="card" id="summaryCard" hidden>
+    <h2>3 · Summary</h2>
+    <div id="stats"></div>
+    <div id="warn"></div>
+  </section>
+
+  <section class="card" id="missingOrgsCard" hidden>
+    <h2>4 · Missing orgUnits — not in tblOrg</h2>
+    <div id="missingOrgsContent"></div>
+  </section>
+
+  <section class="card" id="diagCard" hidden>
+    <h2>5 · Diagnostics — tblAll</h2>
+    <div class="prep-row" style="margin-top:0;padding-top:0;border-top:0;margin-bottom:10px">
+      <button class="btn" id="diagBtn" type="button">Run diagnostics</button>
+      <span class="hint" id="diagStatus" style="margin:0">queries the DB's tblAll</span>
+    </div>
+    <div id="diagContent"></div>
+  </section>
+
+  <section class="card" id="previewCard" hidden>
+    <h2>6 · tblAll preview</h2>
+    <div id="preview"></div>
+  </section>
+
+  <section class="card" id="sqlCard" hidden>
+    <h2>7 · tblAll upsert SQL</h2>
+    <div id="sqlPreview"></div>
+  </section>
+
+  <section class="card" id="logCard" hidden>
+    <h2>8 · Push log</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<div class="bar">
+  <button id="pushBtn" class="primary" disabled>Push tblAll</button>
+  <button id="stopBtn" class="stop" style="display:none">Stop</button>
+  <button id="copyBtn" class="ghost" disabled>Copy SQL</button>
+  <button id="dlBtn" class="ghost" disabled>Download</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   Analyze missing orgUnits — standalone method.
+   ========================================================= */
+function analyzeMissingOrgs(noOrgGroups, noOrgUids) {
+  const byOrg = new Map();
+
+  for (const g of noOrgGroups.values()) {
+    let entry = byOrg.get(g.uid);
+    if (!entry) {
+      entry = {
+        uid: g.uid,
+        dataValues: 0,
+        rows: 0,
+        periods: new Set(),
+        deIds: new Set(),
+        hasData: true
+      };
+      byOrg.set(g.uid, entry);
+    }
+    entry.dataValues += (g.count || 0);
+    entry.rows++;
+    entry.periods.add(g.periodId);
+    entry.deIds.add(g.dataelementId);
+  }
+
+  for (const uid of noOrgUids) {
+    if (!byOrg.has(uid)) {
+      byOrg.set(uid, {
+        uid,
+        dataValues: 0,
+        rows: 0,
+        periods: new Set(),
+        deIds: new Set(),
+        hasData: false
+      });
+    }
+  }
+
+  const orgs = Array.from(byOrg.values())
+    .map(e => ({
+      uid: e.uid,
+      hasData: e.hasData,
+      dataValues: e.dataValues,
+      rows: e.rows,
+      periods: Array.from(e.periods).sort((a, b) => a - b),
+      deIds: Array.from(e.deIds).sort((a, b) => a - b)
+    }))
+    .sort((a, b) => b.dataValues - a.dataValues || a.uid.localeCompare(b.uid));
+
+  return {
+    uniqueCount: orgs.length,
+    uniqueWithData: orgs.filter(o => o.hasData).length,
+    uniqueEmptyOnly: orgs.filter(o => !o.hasData).length,
+    totalDataValues: orgs.reduce((s, o) => s + o.dataValues, 0),
+    totalRows: orgs.reduce((s, o) => s + o.rows, 0),
+    orgs
+  };
+}
+
+window.analyzeMissingOrgs = analyzeMissingOrgs;
+</script>
+<script>
+/* ============================================================
+   Streaming JSON extractor
+   ============================================================ */
+(function (root) {
+  "use strict";
+
+  function createStreamingExtractor(targetKeys, onItem, onError) {
+    const targetSet = new Set(targetKeys);
+    let mode = 'outer';
+    let depth = 0, bracketDepth = 0;
+    let inString = false, escape = false, stringBuf = '';
+    let lastKey = null, lastSignificant = '{', targetKey = null;
+    let itemChars = [], itemDepth = 0, itemBracketDepth = 0;
+    let itemInString = false, itemEscape = false;
+
+    function handleOuter(c) {
+      if (inString) {
+        if (escape) { stringBuf += '\\' + c; escape = false; return; }
+        if (c === '\\') { escape = true; return; }
+        if (c === '"') {
+          inString = false;
+          if (depth === 1 && bracketDepth === 0) {
+            try { lastKey = JSON.parse('"' + stringBuf + '"'); }
+            catch (_) { lastKey = stringBuf; }
+          }
+          return;
+        }
+        stringBuf += c; return;
+      }
+      if (c === '"') { inString = true; stringBuf = ''; return; }
+      if (c === '{') { depth++; if (depth === 1) lastSignificant = '{'; return; }
+      if (c === '}') { depth--; return; }
+      if (c === '[') {
+        if (depth === 1 && bracketDepth === 0 && lastKey && targetSet.has(lastKey)) {
+          mode = 'inTarget'; targetKey = lastKey; bracketDepth = 1; return;
+        }
+        bracketDepth++; return;
+      }
+      if (c === ']') { if (bracketDepth > 0) bracketDepth--; return; }
+      if (c === ':') { if (depth === 1 && bracketDepth === 0) lastSignificant = ':'; return; }
+      if (c === ',') { if (depth === 1 && bracketDepth === 0) lastSignificant = ','; return; }
+      if (c === ' ' || c === '\n' || c === '\r' || c === '\t') return;
+      if (depth === 1 && bracketDepth === 0) lastSignificant = 'v';
+    }
+
+    function handleInTarget(c) {
+      if (c === ' ' || c === '\n' || c === '\r' || c === '\t') return;
+      if (c === '{') {
+        mode = 'inItem';
+        itemChars = ['{']; itemDepth = 1; itemBracketDepth = 0;
+        itemInString = false; itemEscape = false;
+        return;
+      }
+      if (c === ']') { mode = 'outer'; bracketDepth = 0; targetKey = null; return; }
+    }
+
+    function handleInItem(c) {
+      if (itemInString) {
+        itemChars.push(c);
+        if (itemEscape) { itemEscape = false; return; }
+        if (c === '\\') { itemEscape = true; return; }
+        if (c === '"') { itemInString = false; return; }
+        return;
+      }
+      if (c === '"') { itemInString = true; itemChars.push(c); return; }
+      if (c === '{') { itemDepth++; itemChars.push(c); return; }
+      if (c === '}') {
+        itemDepth--; itemChars.push(c);
+        if (itemDepth === 0) {
+          const str = itemChars.join('');
+          try { onItem(targetKey, JSON.parse(str)); }
+          catch (e) { if (onError) onError(e, str.slice(0, 200)); }
+          itemChars = []; mode = 'inTarget';
+        }
+        return;
+      }
+      if (c === '[') { itemBracketDepth++; itemChars.push(c); return; }
+      if (c === ']') { itemBracketDepth--; itemChars.push(c); return; }
+      itemChars.push(c);
+    }
+
+    function feed(chunk) {
+      for (let i = 0; i < chunk.length; i++) {
+        const c = chunk[i];
+        if (mode === 'outer') handleOuter(c);
+        else if (mode === 'inTarget') handleInTarget(c);
+        else handleInItem(c);
+      }
+    }
+
+    return { feed };
+  }
+
+  async function streamFile(file, targetKeys, onItem, onProgress, chunkSize) {
+    chunkSize = chunkSize || 4 * 1024 * 1024;
+    const totalSize = file.size;
+    let offset = 0;
+    const extractor = createStreamingExtractor(targetKeys, onItem, null);
+    let lastProgressAt = 0;
+
+    while (offset < totalSize) {
+      const end = Math.min(offset + chunkSize, totalSize);
+      const text = await file.slice(offset, end).text();
+      extractor.feed(text);
+      offset = end;
+      if (onProgress) {
+        const now = Date.now();
+        if (now - lastProgressAt > 80 || offset >= totalSize) {
+          onProgress(offset / totalSize);
+          lastProgressAt = now;
+        }
+      }
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+
+  root.DHIS = { createStreamingExtractor, streamFile };
+})(window);
+
+/* ============================================================
+   UI
+   ============================================================ */
+(function () {
+  "use strict";
+
+  const $ = s => document.querySelector(s);
+  const fmt = n => Number(n).toLocaleString("en-US");
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const ALLOWED = ['SELECT','INSERT','UPDATE','DELETE','ALTER','CREATE','DROP'];
+
+  const state = {
+    lookup: null,
+    _dhisFile: null,
+    rows: null,
+    stats: null,
+    sql: null,
+    statements: [],
+    runnable: [],
+    running: false,
+    aborter: null,
+    logs: [],
+    missingOrgs: null,
+    diagResults: null
+  };
+
+  /* =========================================================
+     SQL splitting
+  ========================================================= */
+  function splitStatements(sql) {
+    const out = [];
+    let cur = '';
+    let inStr = false;
+    for (let i = 0; i < sql.length; i++) {
+      const c = sql[i];
+      if (inStr) {
+        cur += c;
+        if (c === "'") {
+          if (sql[i + 1] === "'") { cur += "'"; i++; }
+          else inStr = false;
+        }
+      } else {
+        if (c === "'") { inStr = true; cur += c; }
+        else if (c === ';') {
+          if (cur.trim()) out.push(cur.trim());
+          cur = '';
+        } else {
+          cur += c;
+        }
+      }
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+
+  function parseStatement(stmt) {
+    const vm = stmt.match(/^\s*([A-Za-z]+)\b/);
+    const verb = vm ? vm[1].toUpperCase() : '?';
+    const tm = stmt.match(/INSERT\s+INTO\s+([A-Za-z_][A-Za-z0-9_]*)/i);
+    const table = tm ? tm[1] : null;
+    return {
+      sql: stmt, verb, table,
+      allowed: ALLOWED.includes(verb),
+      rows: verb === 'INSERT' ? countValueRows(stmt) : 0,
+      size: stmt.length
+    };
+  }
+
+  function countValueRows(sql) {
+    const m = sql.match(/VALUES\s*([\s\S]*?)(?:\s+ON\s+CONFLICT|\s*$)/i);
+    if (!m) return 0;
+    const v = m[1];
+    let count = 0, depth = 0, inStr = false;
+    for (let i = 0; i < v.length; i++) {
+      const c = v[i];
+      if (inStr) {
+        if (c === "'") {
+          if (v[i + 1] === "'") i++;
+          else inStr = false;
+        }
+      } else {
+        if (c === "'") inStr = true;
+        else if (c === '(') { if (depth === 0) count++; depth++; }
+        else if (c === ')') depth--;
+      }
+    }
+    return count;
+  }
+
+  /* =========================================================
+     Fetch lookup
+  ========================================================= */
+  async function fetchLookup() {
+    const key = $('#apiKey').value.trim();
+    if (!key) { toast('Enter API key first'); return false; }
+
+    const ep = $('#lookupEndpoint').value.trim();
+    $('#lookupStatus').textContent = 'loading…';
+    $('#lookupStatus').style.color = 'var(--muted)';
+    $('#loadLookupBtn').disabled = true;
+
+    try {
+      const res = await fetch(ep, {
+        method: 'GET',
+        headers: { 'X-API-Key': key },
+        cache: 'no-store'
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'HTTP ' + res.status);
+
+      const nOrg = Object.keys(json.org || {}).length;
+      const nPer = Object.keys(json.period || {}).length;
+      const nDe  = Object.keys(json.dataelement || {}).length;
+
+      if (!nOrg || !nPer || !nDe) {
+        throw new Error(`empty lookup — org:${nOrg} period:${nPer} dataelement:${nDe}. Seed tables first.`);
+      }
+
+      state.lookup = json;
+      $('#lookupStatus').textContent =
+        fmt(nOrg) + ' orgs · ' + fmt(nPer) + ' periods · ' + fmt(nDe) + ' DEs';
+      $('#lookupStatus').style.color = 'var(--ok)';
+      toast('Lookup loaded from DB');
+      return true;
+    } catch (e) {
+      $('#lookupStatus').textContent = 'error: ' + e.message;
+      $('#lookupStatus').style.color = 'var(--bad)';
+      toast('Lookup failed: ' + e.message);
+      return false;
+    } finally {
+      $('#loadLookupBtn').disabled = false;
+    }
+  }
+
+  /* =========================================================
+     Core: stream DHIS2 export → aggregate → tblAll
+  ========================================================= */
+  async function compute() {
+    const file = state._dhisFile;
+    if (!file || !state.lookup) return;
+
+    const { org, period, dataelement } = state.lookup;
+    $('#badge').textContent = 'streaming…';
+
+    const groups = new Map();          // all dataValues aggregated (mapped + unmapped)
+    const noOrgGroups = new Map();     // unmapped only — for missing-orgs card
+    const noOrgUids = new Set();
+    let inScope = 0;
+    const skipped = { noOrg: 0, noPeriod: 0, nullValue: 0 };
+
+    await DHIS.streamFile(
+      file,
+      ['dataValues'],
+      (name, item) => {
+        if (name !== 'dataValues') return;
+
+        const de = dataelement[item.dataElement];
+        if (!de) return;
+        inScope++;
+
+        const p = period[item.period];
+        const o = org[item.orgUnit];
+
+        if (!p) { skipped.noPeriod++; return; }
+
+        if (!o) {
+          skipped.noOrg++;
+          noOrgUids.add(item.orgUnit);
+          if (item.value !== null && item.value !== undefined && item.value !== '') {
+            const tkey = item.orgUnit + '|' + p.id + '|' + de.id;
+            let t = noOrgGroups.get(tkey);
+            if (!t) {
+              t = {
+                uid: item.orgUnit,
+                periodId: p.id,
+                periodName: p.name,
+                dataelementId: de.id,
+                dataElementName: de.name,
+                sum: 0,
+                count: 0
+              };
+              noOrgGroups.set(tkey, t);
+            }
+            const n = Number(item.value);
+            if (Number.isFinite(n)) { t.sum += n; t.count++; }
+          }
+        }
+
+        if (item.value === null || item.value === undefined || item.value === '') {
+          skipped.nullValue++; return;
+        }
+
+        const uid = item.orgUnit;
+        const key = uid + '|' + p.id + '|' + de.id;
+        let g = groups.get(key);
+        if (!g) {
+          g = {
+            uid,
+            orgName: o ? o.name : null,
+            orgTypeName: o ? o.typeName : null,
+            mapped: !!o,
+            periodId: p.id,
+            periodName: p.name,
+            dataelementId: de.id,
+            dataElementName: de.name,
+            sum: 0,
+            count: 0
+          };
+          groups.set(key, g);
+        }
+        const n = Number(item.value);
+        if (Number.isFinite(n)) { g.sum += n; g.count++; }
+      },
+      (progress) => {
+        $('#badge').textContent = 'streaming ' + Math.round(progress * 100) + '%';
+      }
+    );
+
+    const rows = Array.from(groups.values())
+      .map(g => ({ ...g, value: String(g.sum) }))
+      .sort((a, b) => {
+        if (a.uid !== b.uid) return a.uid.localeCompare(b.uid);
+        if (a.periodId !== b.periodId) return a.periodId - b.periodId;
+        return a.dataelementId - b.dataelementId;
+      });
+
+    state.missingOrgs = analyzeMissingOrgs(noOrgGroups, noOrgUids);
+
+    state.rows = rows;
+    state.stats = {
+      total: inScope,
+      skipped: {
+        ...skipped,
+        noOrgUids: Array.from(noOrgUids)
+      },
+      rowCount: rows.length
+    };
+    state.sql = buildAllSQL(rows);
+
+    state.statements = splitStatements(state.sql).map(parseStatement);
+    state.runnable   = state.statements.filter(s => s.allowed);
+
+    /* reset per-file state */
+    state.logs = [];
+    state.diagResults = null;
+    $('#logCard').hidden = true;
+    $('#missingOrgsCard').hidden = true;
+    $('#diagCard').hidden = true;
+    $('#diagContent').innerHTML = '';
+    $('#diagStatus').textContent = 'queries the DB\'s tblAll';
+    $('#diagStatus').style.color = 'var(--muted)';
+
+    render();
+    updateButtons();
+    $('#badge').textContent = fmt(rows.length) + ' rows';
+  }
+
+  /* =========================================================
+     SQL generation — tblAll
+  ========================================================= */
+  function sqlVal(v) {
+    if (v === null || v === undefined) return 'NULL';
+    if (typeof v === 'number') return String(v);
+    return "'" + String(v).replace(/'/g, "''") + "'";
+  }
+
+  function buildAllSQL(rows) {
+    const L = [];
+    L.push('PRAGMA foreign_keys = ON;');
+    L.push('BEGIN TRANSACTION;');
+    L.push('');
+
+    const CHUNK = 400;
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      const slice = rows.slice(i, i + CHUNK);
+      const valuesList = slice.map(r =>
+        '  (' + [sqlVal(r.uid), r.periodId, r.dataelementId, sqlVal(r.value)].join(', ') + ')'
+      ).join(',\n');
+      L.push(
+        'INSERT INTO tblAll (uid, periodId, dataelementId, value) VALUES\n' +
+        valuesList + '\n' +
+        'ON CONFLICT(uid, periodId, dataelementId) DO UPDATE SET value = excluded.value;'
+      );
+    }
+
+    L.push('');
+    L.push('COMMIT;');
+    return L.join('\n');
+  }
+
+  /* =========================================================
+     Render — summary, preview, SQL
+  ========================================================= */
+  function render() {
+    renderSummary();
+    renderPreview();
+    renderSQL();
+
+    $('#summaryCard').hidden = false;
+    $('#previewCard').hidden = false;
+    $('#sqlCard').hidden = false;
+  }
+
+  function renderSummary() {
+    const { total, skipped, rowCount } = state.stats;
+    const mo = state.missingOrgs;
+
+    const orgMiss = skipped.noOrg;
+    const orgMissUids = mo ? mo.uniqueCount : 0;
+    const periodMiss = skipped.noPeriod;
+    const emptyValue = skipped.nullValue;
+
+    /* Unmapped orgs are NO LONGER skipped — they go into tblAll by uid */
+    const aggregatedFrom = total - periodMiss - emptyValue;
+    const avgPerRow = rowCount > 0 ? (aggregatedFrom / rowCount) : 0;
+
+    let h = '<div class="grid" style="grid-template-columns:repeat(3,1fr)">';
+
+    h += `<div class="tile total"><div class="v">${fmt(rowCount)}</div><div class="l">tblAll rows</div></div>`;
+    h += `<div class="tile"><div class="v">${fmt(aggregatedFrom)}</div><div class="l">Aggregated from</div></div>`;
+    h += `<div class="tile"><div class="v">${rowCount > 0 ? avgPerRow.toFixed(1) + '×' : '—'}</div><div class="l">Avg per row</div></div>`;
+
+    h += `<div class="tile ${orgMissUids ? 'bad' : ''}" id="missingOrgsTile" style="cursor:${orgMissUids ? 'pointer' : 'default'}"><div class="v">${fmt(orgMissUids)}</div><div class="l">orgUnits not in tblOrg</div></div>`;
+    h += `<div class="tile ${periodMiss ? 'bad' : ''}"><div class="v">${fmt(periodMiss)}</div><div class="l">dataValues · period not seeded</div></div>`;
+    h += `<div class="tile"><div class="v">${fmt(emptyValue)}</div><div class="l">Empty dataValues</div></div>`;
+    h += '</div>';
+
+    let pills = '';
+    if (orgMiss) {
+      pills += `<span class="pill warn">${fmt(orgMiss)} dataValues · ${fmt(orgMissUids)} orgUnit${orgMissUids === 1 ? '' : 's'} not in tblOrg (still pushed via uid)</span>`;
+    }
+    if (periodMiss) {
+      pills += `<span class="pill bad">${fmt(periodMiss)} dataValues · period not seeded</span>`;
+    }
+    if (pills) h += '<div class="breakdown">' + pills + '</div>';
+
+    $('#stats').innerHTML = h;
+
+    /* Make the missing-orgs tile clickable to open the detail card */
+    const tile = $('#missingOrgsTile');
+    if (tile && orgMissUids) {
+      tile.addEventListener('click', () => {
+        $('#missingOrgsCard').hidden = false;
+        renderMissingOrgs();
+        $('#missingOrgsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+
+    const wn = [];
+    if (orgMiss) {
+      wn.push(`${fmt(orgMiss)} dataValues from ${fmt(orgMissUids)} unique orgUnit${orgMissUids === 1 ? '' : 's'} not in tblOrg — pushed to tblAll by uid, but won't join to tblOrg. Tap the tile to inspect.`);
+    }
+    if (periodMiss) {
+      wn.push(`${fmt(periodMiss)} dataValues reference a period outside tblPeriod — skipped`);
+    }
+
+    if (wn.length) {
+      let w = '<div class="warnbox"><b>' + wn.length + ' warning' + (wn.length === 1 ? '' : 's') + '</b>';
+      for (const s of wn) w += '• ' + esc(s) + '<br>';
+      w += '</div>';
+      $('#warn').innerHTML = w;
+    } else {
+      $('#warn').innerHTML = '';
+    }
+  }
+
+  function renderMissingOrgs() {
+    const box = $('#missingOrgsContent');
+    const mo = state.missingOrgs;
+    if (!mo) {
+      box.innerHTML = '<div class="empty">Load a file first</div>';
+      return;
+    }
+
+    let h = '';
+
+    h += '<div class="grid" style="grid-template-columns:repeat(3,1fr)">';
+    h += `<div class="tile bad"><div class="v">${fmt(mo.uniqueCount)}</div><div class="l">Unique orgUnits</div></div>`;
+    h += `<div class="tile"><div class="v">${fmt(mo.uniqueWithData)}</div><div class="l">With data</div></div>`;
+    h += `<div class="tile"><div class="v">${fmt(mo.uniqueEmptyOnly)}</div><div class="l">Empty only</div></div>`;
+    h += '</div>';
+
+    if (!mo.orgs.length) {
+      h += '<div class="empty" style="margin-top:10px">No orgUnits missing — every in-scope dataValue maps to a valid tblOrg entry</div>';
+      box.innerHTML = h;
+      return;
+    }
+
+    h += '<div class="breakdown">';
+    h += `<span class="pill bad">${fmt(mo.totalDataValues)} dataValues affected</span>`;
+    h += `<span class="pill">${fmt(mo.totalRows)} tblAll rows from these orgs</span>`;
+    h += '</div>';
+
+    h += '<div class="preview-wrap" style="margin-top:10px"><table class="preview-tab">';
+    h += '<thead><tr>' +
+      '<th>#</th><th>uid</th><th>dataValues</th><th>rows</th>' +
+      '<th>periods</th><th>DEs</th>' +
+      '</tr></thead><tbody>';
+
+    mo.orgs.forEach((o, i) => {
+      const periodsTxt = o.periods.length === 0 ?
+        '—' :
+        (o.periods.length <= 4 ? o.periods.join(', ') : o.periods.length + ' periods');
+      const deTxt = o.deIds.length === 0 ? '—' : o.deIds.join(', ');
+
+      h += '<tr>';
+      h += `<td class="num">${i + 1}</td>`;
+      h += `<td class="str">${esc(o.uid)}</td>`;
+      h += `<td class="num">${fmt(o.dataValues)}</td>`;
+      h += `<td class="num">${fmt(o.rows)}</td>`;
+      h += `<td class="str">${esc(periodsTxt)}</td>`;
+      h += `<td class="str">${esc(deTxt)}</td>`;
+      h += '</tr>';
+    });
+
+    h += '</tbody></table></div>';
+    box.innerHTML = h;
+  }
+
+  function renderPreview() {
+    const rows = state.rows;
+    if (!rows.length) {
+      $('#preview').innerHTML = '<div class="empty">No tblAll rows produced</div>';
+      return;
+    }
+
+    const shown = rows.slice(0, 200);
+
+    let h = '<div class="preview-wrap"><table class="preview-tab">';
+    h += '<thead><tr>' +
+         '<th>#</th><th>uid</th><th>org</th><th>periodId</th><th>period</th>' +
+         '<th>deId</th><th>dataelement</th><th>value</th>' +
+         '</tr></thead><tbody>';
+
+    shown.forEach((r, i) => {
+      let orgCell;
+      if (r.mapped) {
+        orgCell = esc(r.orgName) +
+          (r.orgTypeName ? `<span class="type-tag">${esc(r.orgTypeName)}</span>` : '');
+      } else {
+        orgCell = '<span style="color:var(--bad);font-weight:600">unmapped</span>';
+      }
+      const countBadge = (r.count || 0) > 1 ?
+        ` <span style="opacity:.55;font-size:9px">${r.count}×</span>` : '';
+
+      h += '<tr>';
+      h += `<td class="num">${i + 1}</td>`;
+      h += `<td class="str">${esc(r.uid)}</td>`;
+      h += `<td class="name" title="${esc(r.orgName || r.uid)}">${orgCell}</td>`;
+      h += `<td class="num">${r.periodId}</td>`;
+      h += `<td class="name">${esc(r.periodName)}</td>`;
+      h += `<td class="num">${r.dataelementId}</td>`;
+      h += `<td class="name">${esc(r.dataElementName)}</td>`;
+      h += `<td class="str">${esc(r.value)}${countBadge}</td>`;
+      h += '</tr>';
+    });
+    h += '</tbody></table></div>';
+
+    if (rows.length > shown.length) {
+      h += `<div class="hint" style="margin-top:8px">Showing first ${fmt(shown.length)} of ${fmt(rows.length)} rows — SQL uses all.</div>`;
+    }
+
+    $('#preview').innerHTML = h;
+  }
+
+  function renderSQL() {
+    const sql = state.sql || '';
+    const total    = state.statements.length;
+    const runnable = state.runnable.length;
+    const skipped  = total - runnable;
+
+    let h = '<div class="hint" style="margin-bottom:8px">';
+    h += fmt(sql.length) + ' characters · ' + fmt(runnable) + ' runnable' +
+         (skipped ? ' · ' + fmt(skipped) + ' control skipped' : '');
+    h += '</div>';
+
+    const preview = sql.length > 800 ? sql.slice(0, 800) + '\n…' : sql;
+    h += '<pre style="background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:var(--mono);font-size:10.5px;overflow:auto;max-height:280px;white-space:pre-wrap;word-break:break-word;color:var(--muted)">' +
+         esc(preview) + '</pre>';
+
+    $('#sqlPreview').innerHTML = h;
+  }
+
+  /* =========================================================
+     Log
+  ========================================================= */
+  function renderLog() {
+    const box = $('#log');
+    if (!state.logs.length) {
+      box.innerHTML = '<div class="empty">No pushes yet</div>';
+      return;
+    }
+
+    let h = '<div class="log-list">';
+    for (const e of state.logs) {
+      const icon =
+        e.status === 'ok'      ? '✓' :
+        e.status === 'error'   ? '✗' :
+        e.status === 'running' ? '⋯' :
+        e.status === 'aborted' ? '⊘' : '·';
+      h += `<div class="log-item ${e.status}">`;
+      h += `<span class="log-icon">${icon}</span>`;
+      h += `<span class="log-label">${esc(e.label)}</span>`;
+      if (e.status === 'ok') {
+        h += `<span class="log-meta">${fmt(e.changes)} row${e.changes === 1 ? '' : 's'}</span>`;
+      } else if (e.status === 'error') {
+        h += `<span class="log-meta err" title="${esc(e.error)}">${esc(e.error.slice(0, 120))}</span>`;
+      } else if (e.status === 'running') {
+        h += `<span class="log-meta">running…</span>`;
+      } else if (e.status === 'aborted') {
+        h += `<span class="log-meta">aborted</span>`;
+      }
+      h += `</div>`;
+    }
+    h += '</div>';
+    box.innerHTML = h;
+  }
+
+  /* =========================================================
+     Button state
+  ========================================================= */
+  function updateButtons() {
+    const hasSQL = !!state.sql;
+    const hasKey = !!$('#apiKey').value.trim();
+    const running = state.running;
+
+    $('#pushBtn').style.display = running ? 'none' : '';
+    $('#stopBtn').style.display = running ? ''     : 'none';
+
+    $('#pushBtn').disabled = !hasSQL || !hasKey || running;
+    $('#copyBtn').disabled = !hasSQL || running;
+    $('#dlBtn').disabled   = !hasSQL || running;
+
+    $('#diagBtn').disabled = !hasKey || running;
+  }
+
+  /* =========================================================
+     Generic batch push
+  ========================================================= */
+  async function pushBatch(statements, label) {
+    const apiKey = $('#apiKey').value.trim();
+    if (!apiKey) { toast('Enter API key first'); return null; }
+    if (!statements.length) { toast('No statements to push'); return null; }
+
+    const endpoint = $('#batchEndpoint').value.trim();
+    if (!endpoint) { toast('Batch endpoint not set'); return null; }
+
+    const entry = {
+      label,
+      status: 'running',
+      changes: 0,
+      error: null,
+      time: Date.now()
+    };
+    state.logs.unshift(entry);
+
+    state.running = true;
+    state.aborter = new AbortController();
+
+    updateButtons();
+    $('#logCard').hidden = false;
+    renderLog();
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+        body: JSON.stringify({ statements }),
+        signal: state.aborter.signal
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'HTTP ' + res.status);
+
+      entry.status = 'ok';
+      entry.changes = json.changes ?? 0;
+      toast(`✓ ${label} · ${fmt(entry.changes)} rows`);
+      return entry;
+    } catch (e) {
+      if (e.name === 'AbortError') {
+        entry.status = 'aborted';
+        toast('Request aborted — server may still complete the batch');
+      } else {
+        entry.status = 'error';
+        entry.error = e.message || String(e);
+        toast('Push failed: ' + entry.error.slice(0, 60));
+      }
+      return null;
+    } finally {
+      state.running = false;
+      state.aborter = null;
+      updateButtons();
+      renderLog();
+    }
+  }
+
+  /* tblAll push — the bottom-bar primary button */
+  async function pushAll() {
+    const statements = state.runnable.map(s => s.sql);
+    const totalRows = state.runnable.reduce((a, s) => a + s.rows, 0);
+    const label = `tblAll · ${statements.length} INSERT${statements.length === 1 ? '' : 's'} · ${fmt(totalRows)} rows`;
+    return pushBatch(statements, label);
+  }
+
+  function stop() {
+    if (!state.running || !state.aborter) return;
+    try { state.aborter.abort(); } catch (_) {}
+  }
+
+  $('#pushBtn').addEventListener('click', pushAll);
+  $('#stopBtn').addEventListener('click', stop);
+
+  /* =========================================================
+     Diagnostics — queries against tblAll
+  ========================================================= */
+  const DIAG_QUERIES = [
+    {
+      key: 'byOrg',
+      title: 'By orgUnit uid — triples & periods',
+      sql: `SELECT uid, COUNT(*) AS triples, COUNT(DISTINCT periodId) AS periods
+FROM tblAll
+GROUP BY uid
+ORDER BY triples DESC`
+    },
+    {
+      key: 'byDE',
+      title: 'By data element',
+      sql: `SELECT de.name, COUNT(*) AS rows
+FROM tblAll t
+JOIN tblDataelement de ON de.id = t.dataelementId
+GROUP BY de.name`
+    },
+    {
+      key: 'byPeriod',
+      title: 'By period',
+      sql: `SELECT p.name, COUNT(*) AS rows
+FROM tblAll t
+JOIN tblPeriod p ON p.id = t.periodId
+GROUP BY p.name
+ORDER BY p.id`
+    },
+    {
+      key: 'facilityMatch',
+      title: 'Facility match — uid present in tblFacility',
+      sql: `SELECT t.uid, f.name AS facility_name, t.periodId, t.dataelementId, t.value
+FROM tblAll t
+LEFT JOIN tblFacility f ON f.uid = t.uid`
+    }
+  ];
+
+  async function runDiagnostics() {
+    const apiKey = $('#apiKey').value.trim();
+    if (!apiKey) { toast('Enter API key first'); return; }
+
+    const endpoint = $('#dbEndpoint').value.trim();
+    if (!endpoint) { toast('Query endpoint not set'); return; }
+
+    state.diagResults = DIAG_QUERIES.map(q => ({
+      ...q, status: 'pending', rows: [], columns: [], error: null
+    }));
+    renderDiagnostics();
+    $('#diagCard').hidden = false;
+    $('#diagStatus').textContent = 'running…';
+    $('#diagStatus').style.color = 'var(--muted)';
+    updateButtons();
+
+    for (let i = 0; i < state.diagResults.length; i++) {
+      const d = state.diagResults[i];
+      d.status = 'running';
+      renderDiagnostics();
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+          body: JSON.stringify({ sql: d.sql })
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || 'HTTP ' + res.status);
+
+        d.status = 'ok';
+        d.rows = json.rows || [];
+        d.columns = json.columns || [];
+      } catch (e) {
+        d.status = 'error';
+        d.error = e.message || String(e);
+      }
+      renderDiagnostics();
+    }
+
+    const ok = state.diagResults.filter(d => d.status === 'ok').length;
+    const failed = state.diagResults.filter(d => d.status === 'error').length;
+
+    if (failed) {
+      $('#diagStatus').textContent = `${failed} failed, ${ok} succeeded`;
+      $('#diagStatus').style.color = 'var(--bad)';
+      toast(`${failed} queries failed, ${ok} succeeded`);
+    } else {
+      $('#diagStatus').textContent = `✓ all ${ok} queries succeeded`;
+      $('#diagStatus').style.color = 'var(--ok)';
+      toast(`✓ All ${ok} queries succeeded`);
+    }
+    updateButtons();
+  }
+
+  function renderDiagnostics() {
+    const box = $('#diagContent');
+    if (!state.diagResults || !state.diagResults.length) {
+      box.innerHTML = '<div class="empty">Press Run diagnostics to query tblAll</div>';
+      return;
+    }
+
+    let h = '';
+
+    for (const d of state.diagResults) {
+      h += '<div class="diag-block diag-' + d.status + '">';
+
+      h += '<div class="diag-head">';
+      const icon =
+        d.status === 'ok'      ? '✓' :
+        d.status === 'error'   ? '✗' :
+        d.status === 'running' ? '⋯' : '·';
+      h += `<span class="diag-icon">${icon}</span>`;
+      h += `<span class="diag-title">${esc(d.title)}</span>`;
+      if (d.status === 'ok') {
+        h += `<span class="pill ok" style="margin-left:auto">${fmt(d.rows.length)} row${d.rows.length === 1 ? '' : 's'}</span>`;
+      } else if (d.status === 'error') {
+        h += `<span class="pill bad" style="margin-left:auto">error</span>`;
+      } else if (d.status === 'running') {
+        h += `<span class="pill" style="margin-left:auto">running…</span>`;
+      }
+      h += '</div>';
+
+      if (d.status === 'error') {
+        h += '<div class="warnbox"><b>Query failed</b>' + esc(d.error) + '</div>';
+      } else if (d.status === 'ok' && d.rows.length === 0) {
+        h += '<div class="hint">No rows returned</div>';
+      } else if (d.status === 'ok' && d.rows.length > 0) {
+
+        if (d.key === 'facilityMatch') {
+          const matched = d.rows.filter(r => r.facility_name != null).length;
+          const unknown = d.rows.length - matched;
+          h += '<div class="breakdown" style="margin-bottom:8px">';
+          h += `<span class="pill ok">${fmt(matched)} match a facility</span>`;
+          if (unknown > 0) h += `<span class="pill bad">${fmt(unknown)} truly unknown</span>`;
+          h += `</div>`;
+        }
+
+        const shown = d.rows.slice(0, 100);
+        h += '<div class="preview-wrap"><table class="preview-tab"><thead><tr>';
+        for (const c of d.columns) {
+          h += `<th>${esc(c)}</th>`;
+        }
+        h += '</tr></thead><tbody>';
+
+        for (const r of shown) {
+          const isUnknownFacility = d.key === 'facilityMatch' && r.facility_name == null;
+          h += '<tr' + (isUnknownFacility ? ' class="unknown-row"' : '') + '>';
+          for (const c of d.columns) {
+            const v = r[c];
+            if (v === null || v === undefined || v === '') {
+              const cls = c === 'facility_name' ? ' class="fac-null"' : '';
+              h += `<td${cls} style="color:var(--muted)">—</td>`;
+            } else if (typeof v === 'number') {
+              h += `<td class="num">${esc(v)}</td>`;
+            } else if (c === 'uid') {
+              h += `<td class="str">${esc(v)}</td>`;
+            } else {
+              h += `<td>${esc(v)}</td>`;
+            }
+          }
+          h += '</tr>';
+        }
+        h += '</tbody></table></div>';
+
+        if (d.rows.length > shown.length) {
+          h += `<div class="hint" style="margin-top:6px">Showing first ${fmt(shown.length)} of ${fmt(d.rows.length)} rows</div>`;
+        }
+      }
+
+      h += '</div>';
+    }
+
+    box.innerHTML = h;
+  }
+
+  $('#diagBtn').addEventListener('click', runDiagnostics);
+
+  /* =========================================================
+     File picking
+  ========================================================= */
+  const pick = $('#pickDhis');
+  const input = pick.querySelector('input');
+
+  input.addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    $('#err').textContent = '';
+
+    state._dhisFile = file;
+
+    if (!state.lookup) {
+      const ok = await fetchLookup();
+      if (!ok) {
+        pick.classList.remove('ok');
+        pick.querySelector('.state').textContent = 'lookup required';
+        return;
+      }
+    }
+
+    pick.classList.add('ok');
+    pick.querySelector('small').textContent = file.name;
+    pick.querySelector('.state').textContent = '✓';
+
+    await compute();
+  });
+
+  $('#loadLookupBtn').addEventListener('click', async () => {
+    const ok = await fetchLookup();
+    if (ok && state._dhisFile) {
+      await compute();
+    }
+  });
+
+  /* =========================================================
+     Copy / download (tblAll)
+  ========================================================= */
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  $('#copyBtn').addEventListener('click', async () => {
+    if (!state.sql) return;
+    const ok = await copyText(state.sql);
+    toast(ok ? 'Copied SQL (' + fmt(state.sql.length) + ' chars) ✓' : 'Copy failed — try Download');
+  });
+
+  $('#dlBtn').addEventListener('click', () => {
+    if (!state.sql) return;
+    const blob = new Blob([state.sql], { type: 'application/sql' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'tblAll.sql';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast('Downloading tblAll.sql');
+  });
+
+  /* =========================================================
+     API key persistence
+  ========================================================= */
+  try {
+    const saved = localStorage.getItem('jebar_api_key');
+    if (saved) $('#apiKey').value = saved;
+  } catch (_) {}
+
+  $('#apiKey').addEventListener('input', updateButtons);
+  $('#apiKey').addEventListener('change', (e) => {
+    try { localStorage.setItem('jebar_api_key', e.target.value); } catch (_) {}
+  });
+
+  /* =========================================================
+     Toast
+  ========================================================= */
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  updateButtons();
+
+})();
+</script>
+
+</body>
+</html>
